@@ -6,18 +6,20 @@ ExpenseFlow es una herramienta de gestión financiera basada en Django diseñada
 
 ## Características
 
-- **Seguimiento de Gastos**: Registra y categoriza gastos con descripciones detalladas y seguimiento de fechas
+- **Seguimiento de Gastos**: Registra y categoriza gastos con descripciones detalladas; al crear uno, la fecha se precarga con la fecha local de Django y sigue siendo editable
 - **Análisis del Panel**: Visualiza resumen de gastos, tendencias mensuales y desglose por categorías de un vistazo
-- **Sugerencias de Categoría**: Recomienda categorías de gastos con un modelo por usuario y reglas de respaldo
+- **Sugerencias de Categoría**: Recomienda categorías con un modelo scikit-learn por usuario y reglas en español como respaldo; respeta la selección manual
+- **Gastos Recurrentes**: Genera ocurrencias faltantes de forma idempotente y sugiere recurrencia mensual para suscripciones y servicios básicos
+- **Gestión de Recurrencias**: Permite omitir una ocurrencia o cancelar desde el mes seleccionado, conservando el historial y ofreciendo una opción breve para deshacer
 - **Gestión de Presupuesto**: Establece presupuestos mensuales y monitorea el progreso de gastos contra tus objetivos
 - **Metas de Ahorro**: Crea y rastrea objetivos de ahorro personalizados con visualización de progreso
 - **Organización por Categorías**: Organiza gastos en categorías predefinidas (Alimentación, Transporte, Entretenimiento, Juegos, Suscripciones, Educación, Otros)
-- **Filtrado y Búsqueda**: Encuentra gastos por categoría, rango de fechas o palabras clave
 - **Gráficos y Visualizaciones**: Gráficos interactivos que muestran distribución de gastos y tendencias históricas
+- **Reportes**: Filtra gastos y descárgalos en PDF o XLSX
 - **Autenticación de Usuarios**: Sistema seguro de registro e inicio de sesión
 - **Diseño Responsivo**: Funciona perfectamente en dispositivos de escritorio, tablet y móviles
 - **Tema Oscuro/Claro**: Cambia entre modos oscuro y claro para una visualización cómoda
-- **Persistencia de Datos**: Base de datos SQLite para almacenamiento confiable de datos locales
+- **Persistencia de Datos**: SQLite3 para almacenamiento local
 
 ## Stack Tecnológico
 
@@ -27,13 +29,15 @@ ExpenseFlow es una herramienta de gestión financiera basada en Django diseñada
 - **Estilos**: Bootstrap 5, CSS personalizado
 - **Iconos**: Material Design Icons (MDI)
 - **Gráficos**: Chart.js
+- **Clasificación**: scikit-learn y joblib
+- **Exportaciones**: ReportLab (PDF) y openpyxl (XLSX)
 - **Lenguaje**: Python 3
 
 ## Instalación
 
 ### Requisitos Previos
 
-- Python 3.8 o superior
+- Python 3.10 o superior
 - pip (gestor de paquetes de Python)
 - git
 
@@ -41,65 +45,51 @@ ExpenseFlow es una herramienta de gestión financiera basada en Django diseñada
 
 1. **Clonar el repositorio**
    ```bash
-   git clone https://github.com/Rxdrig/expense-flow.git
-   cd expenseflow
+   git clone https://github.com/rodrigo-mellav/expense-flow.git
+   cd expense-flow
    ```
 
-2. **Crear y activar un entorno virtual**
+2. **Crear el entorno virtual, instalar dependencias y preparar la base de datos**
+
+   PowerShell en Windows:
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   .\.venv\Scripts\python.exe manage.py migrate
+   ```
+
+   macOS/Linux:
    ```bash
-   # Windows
-   python -m venv venv
-   venv\Scripts\activate
-   
-   # macOS/Linux
-   python3 -m venv venv
-   source venv/bin/activate
+   python3 -m venv .venv
+   .venv/bin/python -m pip install --upgrade pip
+   .venv/bin/python -m pip install -r requirements.txt
+   .venv/bin/python manage.py migrate
    ```
 
-3. **Instalar dependencias**
+3. **Iniciar el servidor de desarrollo**
+
+   PowerShell:
+   ```powershell
+   .\.venv\Scripts\python.exe manage.py runserver
+   ```
+
+   macOS/Linux:
    ```bash
-   pip install -r requirements.txt
+   .venv/bin/python manage.py runserver
    ```
 
-4. **Ejecutar migraciones de la base de datos**
-   ```bash
-   python manage.py migrate
-   ```
-
-5. **Crear una cuenta de superusuario (opcional, para acceso de administrador)**
-   ```bash
-   python manage.py createsuperuser
-   ```
-
-6. **Iniciar el servidor de desarrollo**
-   ```bash
-   python manage.py runserver
-   ```
-
-7. **Acceder a la aplicación**
-   - Abre tu navegador y ve a `http://localhost:8000`
-   - Crea una nueva cuenta o inicia sesión con tus credenciales
-   - ¡Comienza a registrar tus gastos!
+4. Abre `http://127.0.0.1:8000/` y crea una cuenta desde la aplicación. Para acceder al admin, crea una cuenta con `createsuperuser`.
 
 ### Sugerencias automáticas de categoría
 
-Las sugerencias se entrenan con los gastos categorizados de cada usuario cuando hay suficientes datos. Los modelos se guardan en `.artifacts/category_models/` (excluido de Git); con pocos datos se usan reglas por palabras clave.
+Las sugerencias combinan un modelo de scikit-learn entrenado con los gastos del usuario y reglas de palabras clave en español. Si hay pocos datos o baja confianza, se usan las reglas; las reglas explícitas de comida evitan que una predicción `Otro` clasifique artículos como pan, fideos o frutas como otros. Los artefactos se guardan por usuario en `.artifacts/category_models/`, excluido de Git. El formulario consulta al escribir y al salir del campo, sin reemplazar una selección manual.
 
-Para ejecutar las pruebas de categorías en Windows:
+Para ejecutar toda la suite en Windows:
 
 ```powershell
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-python manage.py test core.tests.CategorySuggestionTests
+.\.venv\Scripts\python.exe manage.py test
 ```
-
-## Credenciales de Prueba
-
-Para probar rápidamente la aplicación, puedes usar las siguientes credenciales:
-
-- **Usuario**: `demo`
-- **Contraseña**: `Demo1234`
-
 
 ## Uso
 
@@ -109,10 +99,16 @@ Para probar rápidamente la aplicación, puedes usar las siguientes credenciales
 - Acceso rápido a todas las características principales
 
 ### Gastos
-- **Agregar Gasto**: Crea nuevos registros de gastos con categoría, monto y descripción
+- **Agregar Gasto**: Crea gastos con categoría, monto, fecha y descripción; la fecha inicial es la fecha local de Django
 - **Ver Todo**: Examina todos los gastos con opciones de filtrado
 - **Filtrar**: Filtra por categoría, mes o busca por palabras clave
 - **Editar/Eliminar**: Modifica o elimina registros de gastos
+
+### Calendario y recurrencias
+- Las reglas recurrentes pueden ser diarias, semanales o mensuales; se sugieren recurrencias mensuales para suscripciones y servicios básicos.
+- Las ocurrencias faltantes se generan de forma idempotente al consultar vistas que sincronizan recurrencias, como el panel, la lista, el calendario y las exportaciones.
+- Editar una ocurrencia modifica solo el gasto de ese mes.
+- **Quitar solo este mes** omite la ocurrencia seleccionada; **cancelar desde este mes** detiene las siguientes. Ambas acciones conservan el historial y se pueden deshacer durante 10 segundos.
 
 ### Presupuesto
 - Establece tu límite de presupuesto mensual
@@ -128,7 +124,7 @@ Para probar rápidamente la aplicación, puedes usar las siguientes credenciales
 ### Análisis
 - **Por Categoría**: Gráfico circular que muestra la distribución de gastos entre categorías
 - **Tendencias Mensuales**: Gráfico de barras que muestra patrones de gasto en los últimos 12 meses
-- Descarga o imprime reportes para mantener registros
+- Descarga reportes filtrados en PDF o XLSX
 
 ### Tema
 - Haz clic en el botón de alternancia de tema para cambiar entre modos oscuro y claro
@@ -137,27 +133,22 @@ Para probar rápidamente la aplicación, puedes usar las siguientes credenciales
 ## Estructura del Proyecto
 
 ```
-expenseflow/
+expense-flow/
 ├── core/                      # Aplicación principal de Django
-│   ├── models.py             # Modelos de BD (Gasto, Presupuesto, MetaAhorro)
-│   ├── views.py              # Lógica de vistas y manejadores de solicitudes
-│   ├── forms.py              # Formularios de Django para entrada de usuario
-│   ├── urls.py               # Enrutamiento de URLs
-│   ├── admin.py              # Configuración del admin de Django
-│   ├── migrations/           # Archivos de migración de BD
-│   ├── templates/            # Plantillas HTML
-│   │   ├── core/
-│   │   ├── registration/
-│   │   └── expenses/
-│   └── static/               # Archivos estáticos (CSS, JavaScript, imágenes)
-│       └── core/assets/
+│   ├── models.py              # Gastos, recurrencias, presupuesto y metas de ahorro
+│   ├── views.py               # Vistas, endpoints y exportaciones
+│   ├── forms.py               # Formularios de gastos, reportes, presupuesto y metas
+│   ├── urls.py                # Rutas de la aplicación
+│   ├── migrations/            # Migraciones de la base de datos
+│   ├── services/              # Categorización, recurrencias, calendario y reportes
+│   ├── templates/             # Plantillas HTML
+│   └── static/core/assets/    # CSS, JavaScript, iconos e imágenes
 ├── miweb/                     # Configuración del proyecto Django
 │   ├── settings.py           # Configuración del proyecto
 │   ├── urls.py               # Configuración principal de URLs
 │   ├── wsgi.py               # Configuración WSGI
 │   └── asgi.py               # Configuración ASGI
 ├── manage.py                 # Script de gestión de Django
-├── db.sqlite3                # Base de datos local
 ├── requirements.txt          # Dependencias del proyecto
 └── README.md                 # Este archivo
 ```
@@ -165,42 +156,41 @@ expenseflow/
 ## Modelos
 
 ### Gasto (Expense)
-- Usuario (ForeignKey a User)
-- Título (CharField)
-- Monto (DecimalField)
-- Categoría (CharField con opciones)
-- Fecha (DateField)
-- Descripción (TextField, opcional)
-- Marcas de tiempo Creado/Actualizado
+- Pertenece a un usuario e incluye título, monto, categoría fija, fecha y descripción opcional.
+- Puede actuar como regla recurrente diaria, semanal o mensual; cada ocurrencia enlaza a su regla mediante `recurrence_parent`.
+
+### Acción de Recurrencia (RecurrenceAction)
+- Registra omisiones de una ocurrencia o cancelaciones desde una fecha efectiva, junto con un token de deshacer temporal.
+- Las acciones ocultan ocurrencias de las vistas activas y reportes; no borran los movimientos históricos.
 
 ### Presupuesto (Budget)
-- Usuario (OneToOneField a User)
-- Presupuesto Mensual (DecimalField)
-- Marcas de tiempo Creado/Actualizado
+- Presupuesto mensual asociado uno a uno con el usuario.
 
 ### Meta de Ahorro (SavingGoal)
-- Usuario (ForeignKey a User)
-- Título (CharField)
-- Monto Objetivo (DecimalField)
-- Monto Ahorrado (DecimalField)
-- Fecha Límite (DateField, opcional)
-- Emoji (CharField)
-- Marcas de tiempo Creado/Actualizado
+- Asociada a un usuario, con título, monto objetivo, monto ahorrado, fecha límite opcional y emoji.
 
 ## Autenticación
 
-- Registro de usuario con validación de correo
-- Autenticación segura de contraseñas
-- Login/logout basado en sesiones
-- Login requerido para todas las características financieras
-- Gestión de perfil en el menú de navegación
+- Registro de usuarios y autenticación por sesiones de Django.
+- Las vistas de gastos, gráficos, reportes y sugerencias requieren iniciar sesión.
 
 ## Endpoints API
 
-La aplicación incluye endpoints API JSON para datos de gráficos:
+Endpoints JSON para gráficos, protegidos por autenticación:
 
-- `GET /api/expenses-by-category/` - Devuelve datos de gastos agrupados por categoría
-- `GET /api/expenses-by-month/` - Devuelve datos de gastos de los últimos 12 meses
+- `GET /api/expenses-by-category/` - Totales por categoría para los gráficos.
+- `GET /api/expenses-by-month/` - Totales mensuales de los últimos 12 meses.
+- `POST /expenses/suggest-category/` - Recibe `title` y `description`; devuelve categoría, confianza, origen de la sugerencia y si conviene una recurrencia mensual.
+
+Acciones autenticadas de recurrencia:
+
+- `POST /expenses/<id>/recurrence-action/` - Omite una ocurrencia o cancela desde el mes seleccionado.
+- `POST /expenses/recurrences/undo/` - Deshace una acción dentro de la ventana de 10 segundos.
+
+Exportaciones autenticadas:
+
+- `GET /reports/export/pdf/`
+- `GET /reports/export/xlsx/`
 
 ## Contribución
 
@@ -219,9 +209,8 @@ Creado como un proyecto personal de portafolio para demostrar capacidades de des
 
 - Soporte multi-moneda
 - Sincronización en la nube
-- Reportes y análisis avanzados
 
 
 ---
 
-**Nota**: Este es un proyecto de demostración que utiliza SQLite para almacenamiento local. Para uso en producción, considera usar PostgreSQL o MySQL, implementar manejo adecuado de errores, agregar pruebas completas y seguir las mejores prácticas de seguridad de Django. 
+**Nota**: El proyecto está configurado para desarrollo local con SQLite3. Antes de desplegarlo, configura correctamente los secretos, `DEBUG`, `ALLOWED_HOSTS` y la base de datos para producción.
