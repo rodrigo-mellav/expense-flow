@@ -1,0 +1,89 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ExpenseFlow - Tu Gestor de Gastos Personal</title>
+    <link rel="stylesheet" href="{% static 'core/assets/vendors/mdi/css/materialdesignicons.min.css' %}">
+    <link rel="stylesheet" href="{% static 'core/assets/css/public-modern.css' %}">
+</head>
+<body class="public-page landing-page">
+    <button type="button" class="theme-toggle" data-theme-toggle>
+        <i class="mdi mdi-moon-waning-crescent"></i>
+        <span>Modo oscuro</span>
+    </button>
+
+    <!-- Landing Content -->
+    <div class="landing-wrap">
+        <div class="landing-content">
+            <!-- Logo -->
+            <div class="landing-logo">
+                <i class="mdi mdi-wallet"></i>
+                <span>ExpenseFlow</span>
+            </div>
+
+            <!-- Main Heading -->
+            <h1 class="landing-title">Controla tus Gastos de Forma Inteligente</h1>
+            
+            <!-- Subtitle -->
+            <p class="landing-subtitle">
+                Registra tus gastos, establece presupuestos mensuales, crea metas de ahorro y visualiza tu progreso financiero con gráficos interactivos.
+            </p>
+
+            <!-- Features -->
+            <div class="features-list">
+                <div class="feature">
+                    <i class="mdi mdi-wallet-outline feature-icon"></i>
+                    <div class="feature-title">Seguimiento de Gastos</div>
+                    <p class="feature-desc">Registra y categoriza todos tus gastos de forma fácil</p>
+                </div>
+
+                <div class="feature">
+                    <i class="mdi mdi-target-account feature-icon"></i>
+                    <div class="feature-title">Presupuesto Mensual</div>
+                    <p class="feature-desc">Define y controla tu presupuesto mensual</p>
+                </div>
+
+                <div class="feature">
+                    <i class="mdi mdi-chart-donut feature-icon"></i>
+                    <div class="feature-title">Análisis Detallado</div>
+                    <p class="feature-desc">Visualiza gráficos y tendencias de gasto</p>
+                </div>
+
+                <div class="feature">
+                    <i class="mdi mdi-bullseye feature-icon"></i>
+                    <div class="feature-title">Metas de Ahorro</div>
+                    <p class="feature-desc">Crea y alcanza tus objetivos financieros</p>
+                </div>
+
+                <div class="feature">
+                    <i class="mdi mdi-responsive feature-icon"></i>
+                    <div class="feature-title">Diseño Responsivo</div>
+                    <p class="feature-desc">Funciona en cualquier dispositivo</p>
+                </div>
+
+                <div class="feature">
+                    <i class="mdi mdi-lightning-bolt feature-icon"></i>
+                    <div class="feature-title">Rápido y Seguro</div>
+                    <p class="feature-desc">Sincronización instantánea de datos</p>
+                </div>
+            </div>
+
+            <!-- CTA Buttons -->
+            <div class="button-group">
+                <a href="{% url 'register' %}" class="btn-landing btn-primary-landing">
+                    <i class="mdi mdi-account-plus"></i>
+                    Crear Cuenta Gratis
+                </a>
+                <a href="{% url 'login' %}" class="btn-landing btn-outline-landing">
+                    <i class="mdi mdi-login"></i>
+                    Inicia Sesión
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <script src="{% static 'core/assets/js/public-theme.js' %}"></script>
+</body>
+</html>

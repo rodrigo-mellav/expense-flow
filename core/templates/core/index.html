@@ -1,0 +1,378 @@
+{% extends 'core/base.html' %}
+{% load humanize category_tags %}
+
+{% block titulo %}Panel financiero - ExpenseFlow{% endblock titulo %}
+
+{# Styles moved to core/static/core/assets/css/redesign.css to avoid inline duplication #}
+
+{% block contenido %}
+<div class="main-panel">
+  <div class="content-wrapper dashboard-page">
+    
+    <!-- Welcome Section -->
+    <section class="dashboard-section dashboard-welcome">
+      <div class="row mb-0">
+        <div class="col-12">
+          <div class="card corona-gradient-card finance-hero">
+            <div class="card-body">
+              <div class="dashboard-hero-row">
+                <div>
+                  <h2 class="welcome-title">¡Bienvenido, {{ user.first_name|default:user.username }}! 👋</h2>
+                  <p class="page-subtitle mb-0">Controla tus gastos y mantén tu presupuesto mensual al día</p>
+                </div>
+                <div class="dashboard-hero-icon">
+                  <i class="mdi mdi-wallet"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- KPI Cards -->
+    <section class="dashboard-section dashboard-kpis">
+      <div class="row">
+        <div class="col-xl-4 col-lg-4 col-md-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <p class="dashboard-kpi-label mb-1">Gastos Totales</p>
+                </div>
+                <i class="mdi mdi-wallet-outline dashboard-kpi-icon"></i>
+              </div>
+              <div class="finance-amount">${{ total_expenses|floatformat:0|intcomma }}</div>
+              <p class="dashboard-metric-label mt-2">
+                <i class="mdi mdi-trending-up"></i> Desde el inicio
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-4 col-md-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <p class="dashboard-kpi-label mb-1">Este Mes</p>
+                </div>
+                <i class="mdi mdi-calendar-month dashboard-kpi-icon"></i>
+              </div>
+              <div class="finance-amount">${{ total_this_month|floatformat:0|intcomma }}</div>
+              <p class="dashboard-metric-label mt-2">
+                <i class="mdi mdi-clock-outline"></i> Gastos actuales
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-xl-4 col-lg-4 col-md-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-start mb-2">
+                <div>
+                  <p class="dashboard-kpi-label mb-1">Número de Gastos</p>
+                </div>
+                <i class="mdi mdi-receipt dashboard-kpi-icon"></i>
+              </div>
+              <div class="finance-amount">{{ expense_count }}</div>
+              <p class="dashboard-metric-label mt-2">
+                <i class="mdi mdi-list-box-outline"></i> Transacciones
+              </p>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Budget and Savings Goals -->
+    <section class="dashboard-section dashboard-budget-goals">
+      {% if monthly_budget %}
+      <div class="row">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h4 class="card-title mb-0">
+                    <i class="mdi mdi-target" style="color: #667eea;"></i> Presupuesto Mensual
+                  </h4>
+                </div>
+                <a href="{% url 'budget_edit' %}" class="btn btn-outline-primary btn-sm">Editar</a>
+              </div>
+
+              <div class="mt-3">
+                <p class="dashboard-metric-label mb-2">Presupuesto disponible</p>
+                <div class="finance-amount mb-3">${{ monthly_budget|floatformat:0|intcomma }}</div>
+
+                <p class="dashboard-metric-value">
+                  ${{ total_this_month|floatformat:0|intcomma }}
+                </p>
+
+                <div>
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="dashboard-metric-label">Uso del presupuesto</span>
+                    <span class="dashboard-metric-label">{{ budget_percentage }}%</span>
+                  </div>
+                  <div class="progress dashboard-progress">
+                    <div class="progress-bar" role="progressbar" style="width: {{ budget_percentage }}%;" aria-valuenow="{{ budget_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+                </div>
+
+                <div class="mb-3 p-3 dashboard-budget-panel">
+                  {% if remaining_budget >= 0 %}
+                    <p class="text-success mb-0 dashboard-metric-label">
+                      <i class="mdi mdi-check-circle"></i> Presupuesto restante: <strong>${{ remaining_budget|floatformat:0|intcomma }}</strong>
+                    </p>
+                  {% else %}
+                    <p class="text-danger mb-0 dashboard-metric-label">
+                      <i class="mdi mdi-alert-circle"></i> Excedido por: <strong>${{ remaining_budget|floatformat:0|intcomma }}</strong>
+                    </p>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h4 class="card-title mb-0">
+                  <i class="mdi mdi-target-account" style="color: #48bb78;"></i> Metas de Ahorro
+                </h4>
+                <a href="{% url 'saving_goal_create' %}" class="btn btn-outline-primary btn-sm">+ Agregar</a>
+              </div>
+
+              {% if saving_goals %}
+                {% for goal in saving_goals|slice:":2" %}
+                <div class="mb-3 p-3 dashboard-goal-card">
+                  <div class="dashboard-goal-head mb-2">
+                    <span class="dashboard-goal-emoji">{{ goal.emoji }}</span>
+                    <span class="dashboard-goal-title">{{ goal.title }}</span>
+                    <a href="{% url 'saving_goal_edit' goal.pk %}" class="btn btn-outline-light btn-sm dashboard-goal-edit">Editar</a>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center mb-2">
+                    <span class="dashboard-goal-meta">Ahorrado: <strong>${{ goal.saved_amount|floatformat:0|intcomma }}</strong></span>
+                    <span class="dashboard-goal-meta"><strong>${{ goal.target_amount|floatformat:0|intcomma }}</strong></span>
+                  </div>
+
+                  <div class="progress mb-2">
+                    <div class="progress-bar" role="progressbar" style="width: {{ goal.get_percentage }}%;" aria-valuenow="{{ goal.get_percentage }}" aria-valuemin="0" aria-valuemax="100"></div>
+                  </div>
+
+                  <div class="d-flex justify-content-between align-items-center">
+                    <span class="dashboard-goal-meta">{{ goal.get_percentage }}%</span>
+                    <span class="dashboard-goal-meta">Falta: ${{ goal.get_remaining|floatformat:0|intcomma }}</span>
+                  </div>
+
+                  {% if goal.deadline %}
+                  <p class="dashboard-goal-meta mt-2 mb-0">
+                    <i class="mdi mdi-calendar"></i> {{ goal.deadline|date:"d/m/Y" }}
+                  </p>
+                  {% endif %}
+                </div>
+                {% endfor %}
+
+                {% if saving_goals|length > 2 %}
+                <div class="text-center mt-2">
+                  <a href="{% url 'saving_goals_list' %}" class="dashboard-link text-muted">
+                    Ver todas las metas ({{ saving_goals|length }}) →
+                  </a>
+                </div>
+                {% endif %}
+              {% else %}
+                <div class="text-center py-3">
+                  <i class="mdi mdi-target-variant dashboard-empty-icon d-block mb-3"></i>
+                  <p class="dashboard-empty-text mb-3">No tienes metas de ahorro</p>
+                  <a href="{% url 'saving_goal_create' %}" class="btn btn-primary btn-sm">Crear tu primera meta</a>
+                </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div class="row">
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body text-center py-4">
+              <i class="mdi mdi-target dashboard-empty-icon d-block mb-3"></i>
+              <h5 class="text-muted mb-3">Aún no tienes un presupuesto configurado</h5>
+              <a href="{% url 'budget_edit' %}" class="btn btn-primary btn-sm">Configurar Presupuesto</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6">
+          <div class="card h-100">
+            <div class="card-body text-center py-4">
+              <i class="mdi mdi-target-account dashboard-empty-icon d-block mb-3"></i>
+              <h5 class="text-muted mb-3">Crea metas de ahorro</h5>
+              <a href="{% url 'saving_goal_create' %}" class="btn btn-primary btn-sm">+ Crear Meta</a>
+            </div>
+          </div>
+        </div>
+      </div>
+      {% endif %}
+    </section>
+
+    <!-- Recent Expenses -->
+    <section class="dashboard-section dashboard-upcoming-expenses">
+      <div class="row">
+        <div class="col-lg-6 grid-margin stretch-card">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="card-title mb-0">Próximos gastos</h5>
+                <span class="badge badge-info">Programados</span>
+              </div>
+
+              {% if upcoming_fixed_expenses %}
+              <div class="list-group list-group-flush">
+                {% for expense in upcoming_fixed_expenses %}
+                <div class="list-group-item bg-transparent border-0 px-0 py-2">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <div class="font-weight-bold">{{ expense.title }}</div>
+                      <div class="text-muted small">{{ expense.date|date:"d/m/Y" }}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-weight-bold">${{ expense.amount|floatformat:0|intcomma }}</div>
+                      {% category_badge expense.category %}
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="text-muted mb-0">No hay gastos programados próximos.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-6 grid-margin stretch-card">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="card-title mb-0">Recurrencias activas</h5>
+                <span class="badge badge-info">Automáticas</span>
+              </div>
+
+              {% if upcoming_recurring_templates %}
+              <div class="list-group list-group-flush">
+                {% for expense in upcoming_recurring_templates %}
+                <div class="list-group-item bg-transparent border-0 px-0 py-2">
+                  <div class="d-flex justify-content-between align-items-start gap-2">
+                    <div>
+                      <div class="font-weight-bold">{{ expense.title }}</div>
+                      <div class="text-muted small">{{ expense.next_occurrence|date:"d/m/Y" }}</div>
+                    </div>
+                    <div class="text-right">
+                      <div class="font-weight-bold">{{ expense.recurrence_frequency_label }}</div>
+                      <div class="text-muted small">${{ expense.amount|floatformat:0|intcomma }}</div>
+                    </div>
+                  </div>
+                </div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <p class="text-muted mb-0">No tienes recurrencias activas configuradas.</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="dashboard-section dashboard-recent-expenses">
+      <div class="row mb-0">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-body">
+              <div class="d-flex justify-content-between align-items-center mb-3">
+                <h5 class="card-title mb-0">
+                  <i class="mdi mdi-history"></i> Gastos Recientes
+                </h5>
+                <a href="{% url 'expense_list' %}" class="btn btn-outline-primary btn-sm">Ver todos</a>
+              </div>
+
+              {% if latest_expenses %}
+              <div class="expense-list-desktop table-responsive">
+                <table class="table">
+                  <thead>
+                    <tr>
+                      <th>Título</th>
+                      <th>Categoría</th>
+                      <th>Fecha</th>
+                      <th class="text-right">Monto</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for expense in latest_expenses %}
+                    <tr>
+                      <td><strong>{{ expense.title }}</strong></td>
+                      <td>{% category_badge expense.category %}</td>
+                      <td><span class="text-muted">{{ expense.date }}</span></td>
+                      <td class="text-right"><strong>${{ expense.amount|floatformat:0|intcomma }}</strong></td>
+                      <td class="text-right">
+                        <a class="btn btn-sm btn-outline-primary" href="{% url 'expense_detail' expense.id %}">Ver</a>
+                      </td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+              <div class="expense-list-mobile mt-3">
+                {% for expense in latest_expenses %}
+                <div class="expense-mobile-card">
+                  <div class="expense-mobile-top">
+                    <div>
+                      <div class="expense-mobile-title">{{ expense.title }}</div>
+                      <div class="expense-mobile-meta">
+                        <span>{{ expense.date }}</span>
+                        {% if expense.is_recurring_expense %}
+                        <span class="badge badge-info">{{ expense.recurrence_frequency_label|default:"Recurrente" }}</span>
+                        {% endif %}
+                      </div>
+                    </div>
+                    <div class="expense-mobile-amount">${{ expense.amount|floatformat:0|intcomma }}</div>
+                  </div>
+
+                  <div class="expense-mobile-meta mb-2">
+                    {% category_badge expense.category %}
+                  </div>
+
+                  <div class="expense-mobile-actions">
+                    <a class="btn btn-outline-info btn-sm" href="{% url 'expense_detail' expense.id %}">Ver</a>
+                    <a class="btn btn-outline-warning btn-sm" href="{% url 'expense_update' expense.id %}">Editar</a>
+                    <a class="btn btn-outline-danger btn-sm" href="{% url 'expense_delete' expense.id %}">Eliminar</a>
+                  </div>
+                </div>
+                {% empty %}
+                <div class="expense-mobile-empty">Aún no registras gastos.</div>
+                {% endfor %}
+              </div>
+              {% else %}
+              <div class="text-center py-4">
+                <i class="mdi mdi-inbox-multiple-outline dashboard-empty-icon d-block mb-3"></i>
+                <p class="text-muted mb-3">Todavía no tienes gastos. Agrega el primero.</p>
+                <a href="{% url 'expense_create' %}" class="btn btn-primary btn-sm">Agregar Gasto</a>
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+</div>
+
+{% endblock contenido %}
