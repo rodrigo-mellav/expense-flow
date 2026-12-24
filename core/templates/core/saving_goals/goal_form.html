@@ -1,35 +1,36 @@
 {% extends 'core/base.html' %}
 
-{% block titulo %}{{ page_title }}{% endblock titulo %}
+{% block titulo %}{{ page_title }} - ExpenseFlow{% endblock titulo %}
 
 {% block contenido %}
-<div class="main-panel">
-  <div class="content-wrapper form-shell responsive-form-shell">
-    <div class="row justify-content-center">
-      <div class="col-lg-8 grid-margin stretch-card">
-        <div class="card responsive-form-card">
-          <div class="card-body">
-            <h4 class="card-title">{{ page_title }}</h4>
-            <form method="post" novalidate>
-              {% csrf_token %}
-              {% for field in form %}
-              <div class="form-group">
-                <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-                {{ field }}
-                {% if field.errors %}
-                <small class="text-danger">{{ field.errors|striptags }}</small>
-                {% endif %}
-              </div>
-              {% endfor %}
-              <div class="d-flex gap-2 justify-content-end">
-                <a href="{% url 'dashboard' %}" class="btn btn-outline-light">Cancelar</a>
-                <button class="btn btn-primary" type="submit">Guardar</button>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
+<div class="ef-narrow ef-stack">
+  <header class="ef-page-header mb-0">
+    <div class="ef-page-header-text">
+      <a href="{% url 'saving_goals_list' %}" class="ef-link-muted mb-2">
+        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+        <span>Volver a metas</span>
+      </a>
+      <h1 class="ef-page-title">{{ page_title }}</h1>
     </div>
-  </div>
+  </header>
+
+  <article class="ef-card ef-card-pad">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% for field in form %}
+      <div class="form-group">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.errors %}
+        <small class="text-danger d-block mt-1">{{ field.errors|striptags }}</small>
+        {% endif %}
+      </div>
+      {% endfor %}
+      <div class="ef-form-actions">
+        <a href="{% url 'dashboard' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
+        <button class="ef-btn ef-btn-primary" type="submit">Guardar meta</button>
+      </div>
+    </form>
+  </article>
 </div>
 {% endblock contenido %}

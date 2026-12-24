@@ -1,235 +1,363 @@
 {% extends 'core/base.html' %}
 {% load humanize %}
 
-{% block titulo %}Gráficos{% endblock titulo %}
+{% block titulo %}Gráficos - ExpenseFlow{% endblock titulo %}
 
 {% block contenido %}
-<div class="main-panel">
-  <div class="content-wrapper analytics-page">
-    <section class="analytics-header mb-4">
-      <div class="row mb-0">
-        <div class="col-12 grid-margin stretch-card">
-          <div class="card">
-            <div class="card-body py-3 px-4">
-              <h3 class="mb-1">Análisis Financiero</h3>
-              <p class="text-muted mb-0">Visualiza cómo se distribuyen tus gastos por categoría y su evolución en los últimos 12 meses.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+<div class="ef-stack">
 
-    <section class="analytics-summary mb-4">
-      <div class="row dashboard-kpi-row justify-content-center">
-        <div class="col-xl-4 col-md-6 grid-margin stretch-card">
-          <div class="card h-100">
-            <div class="card-body">
-              <h6 class="text-muted mb-2">Gastos totales</h6>
-              <div class="finance-amount">${{ total_expenses|floatformat:0|intcomma }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-xl-4 col-md-6 grid-margin stretch-card">
-          <div class="card h-100">
-            <div class="card-body">
-              <h6 class="text-muted mb-2">Este mes</h6>
-              <div class="finance-amount">${{ total_this_month|floatformat:0|intcomma }}</div>
-            </div>
-          </div>
-        </div>
-        <div class="col-xl-4 col-md-6 grid-margin stretch-card">
-          <div class="card h-100">
-            <div class="card-body">
-              <h6 class="text-muted mb-2">Cantidad de gastos</h6>
-              <div class="finance-amount">{{ expense_count }}</div>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
+  <!-- Compact Header -->
+  <header class="ef-page-header mb-0">
+    <div class="ef-page-header-text">
+      <span class="ef-eyebrow">Analítica</span>
+      <h1 class="ef-page-title">Gráficos</h1>
+      <p class="ef-page-subtitle">Distribución por categoría y evolución de tus últimos 12 meses.</p>
+    </div>
+  </header>
 
-    <section class="analytics-charts">
-      <div class="row dashboard-balanced-row">
-        <div class="col-lg-6 grid-margin stretch-card">
-          <div class="card card-chart h-100">
-            <div class="card-body">
-              <h5 class="card-title mb-3">Gastos por categoría</h5>
-              <div class="category-chart-wrap">
-                <canvas id="categoryChart" height="320"></canvas>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div class="col-lg-6 grid-margin stretch-card">
-          <div class="card card-chart h-100">
-            <div class="card-body">
-              <h5 class="card-title mb-3">Gastos mensuales (últimos 12 meses)</h5>
-              <canvas id="monthlyChart" height="320"></canvas>
-            </div>
-          </div>
+  <!-- Top KPIs -->
+  <section class="ef-grid ef-grid-3" aria-label="Resumen de gastos">
+    <article class="ef-card ef-kpi">
+      <div class="ef-kpi-top">
+        <p class="ef-kpi-label">Gastos totales</p>
+        <span class="ef-kpi-icon" aria-hidden="true"><i class="mdi mdi-wallet-outline"></i></span>
+      </div>
+      <div class="ef-kpi-body">
+        <p class="ef-kpi-label ef-kpi-label-mobile">Gastos totales</p>
+        <div class="ef-kpi-value">${{ total_expenses|floatformat:0|intcomma }}</div>
+      </div>
+    </article>
+
+    <article class="ef-card is-accent ef-kpi">
+      <div class="ef-kpi-top">
+        <p class="ef-kpi-label">Este mes</p>
+        <span class="ef-kpi-icon" aria-hidden="true"><i class="mdi mdi-calendar-month-outline"></i></span>
+      </div>
+      <div class="ef-kpi-body">
+        <p class="ef-kpi-label ef-kpi-label-mobile">Este mes</p>
+        <div class="ef-kpi-value">${{ total_this_month|floatformat:0|intcomma }}</div>
+      </div>
+    </article>
+
+    <article class="ef-card ef-kpi">
+      <div class="ef-kpi-top">
+        <p class="ef-kpi-label">Cantidad</p>
+        <span class="ef-kpi-icon" aria-hidden="true"><i class="mdi mdi-receipt"></i></span>
+      </div>
+      <div class="ef-kpi-body">
+        <p class="ef-kpi-label ef-kpi-label-mobile">Cantidad</p>
+        <div class="ef-kpi-value">{{ expense_count }}</div>
+      </div>
+    </article>
+  </section>
+
+  <!-- Charts Grid -->
+  <section class="ef-grid ef-grid-2">
+    <!-- Category Doughnut -->
+    <article class="ef-card ef-card-pad">
+      <div class="ef-card-head">
+        <div>
+          <h2 class="ef-card-title">
+            <i class="mdi mdi-chart-donut" aria-hidden="true"></i>
+            Por categoría
+          </h2>
+          <p class="ef-card-subtitle">Participación sobre el total acumulado</p>
         </div>
       </div>
-    </section>
-  </div>
+
+      <div id="categoryChartContainer" class="ef-doughnut-layout">
+        <div class="ef-doughnut-wrap">
+          <canvas id="categoryChart"></canvas>
+          <div class="ef-doughnut-center" aria-hidden="true">
+            <small>Total</small>
+            <strong id="categoryTotalLabel" class="tabular-nums">$0</strong>
+          </div>
+        </div>
+        <div class="ef-legend" id="categoryLegend" aria-label="Leyenda de categorías"></div>
+      </div>
+
+      <div id="categoryEmpty" class="ef-empty d-none">
+        <div class="ef-empty-icon" aria-hidden="true"><i class="mdi mdi-chart-arc"></i></div>
+        <p class="ef-empty-title">Sin datos por mostrar</p>
+        <p class="ef-empty-text">Agrega gastos para visualizar tu distribución por categoría.</p>
+      </div>
+    </article>
+
+    <!-- Monthly Evolution Bar -->
+    <article class="ef-card ef-card-pad">
+      <div class="ef-card-head">
+        <div>
+          <h2 class="ef-card-title">
+            <i class="mdi mdi-chart-bar" aria-hidden="true"></i>
+            Evolución mensual
+          </h2>
+          <p class="ef-card-subtitle">Últimos 12 meses en CLP</p>
+        </div>
+      </div>
+
+      <div class="ef-chart-canvas-box">
+        <canvas id="monthlyChart"></canvas>
+      </div>
+    </article>
+  </section>
+
 </div>
 {% endblock contenido %}
 
 {% block script %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script>
-const categoryColorMap = {
-  'Alimentación': '#F97316',
-  'Transporte': '#3B82F6',
-  'Entretenimiento': '#A855F7',
-  'Juegos': '#EC4899',
-  'Suscripciones': '#14B8A6',
-  'Educación': '#22C55E',
-  'Otro': '#94A3B8',
-};
-const fallbackChartColors = ['#ff8d8d', '#8fa5ff', '#b18dff', '#ffc06a', '#58d39d', '#79c6ff', '#9eaacf'];
+(function () {
+  'use strict';
 
-function getThemeToken(name, fallback) {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  return value || fallback;
-}
-
-function getChartTheme() {
-  const textColor = getThemeToken('--text-secondary', '#9eaacf');
-  const gridColor = 'rgba(146, 168, 255, 0.2)';
-  const tooltipBg = getThemeToken('--bg-secondary', 'rgba(14, 21, 46, 0.92)');
-  const tooltipText = getThemeToken('--text-primary', '#f3f6ff');
-  const tooltipBorder = getThemeToken('--border', 'rgba(146, 168, 255, 0.3)');
-  const barFill = getThemeToken('--accent', '#8fa5ff');
-  const barBorder = getThemeToken('--accent-light', '#aebdff');
-
-  return {
-    textColor,
-    gridColor,
-    tooltipBg,
-    tooltipText,
-    tooltipBorder,
-    barFill,
-    barBorder,
+  // Harmonious violet / purple / indigo / orchid palette (zero clashing defaults)
+  const categoryColorMap = {
+    'Alimentación': '#8b5cf6',
+    'Transporte': '#6366f1',
+    'Entretenimiento': '#c084fc',
+    'Juegos': '#e879f9',
+    'Suscripciones': '#a855f7',
+    'Educación': '#7c3aed',
+    'Otro': '#64748b',
   };
-}
+  const fallbackPalette = ['#8b5cf6', '#a855f7', '#6366f1', '#c084fc', '#7c3aed', '#e879f9', '#64748b'];
 
-function getCategoryColors(labels) {
-  return labels.map((label, index) => categoryColorMap[label] || fallbackChartColors[index % fallbackChartColors.length]);
-}
+  let categoryChartInstance = null;
+  let monthlyChartInstance = null;
 
-fetch('{% url "api_expenses_by_category" %}')
-  .then(response => response.json())
-  .then(data => {
-    const categoryColors = getCategoryColors(data.labels);
-    const theme = getChartTheme();
-    const ctx = document.getElementById('categoryChart').getContext('2d');
-    new Chart(ctx, {
-      type: 'doughnut',
-      data: {
-        labels: data.labels,
-        datasets: [{
-          data: data.data,
-          backgroundColor: categoryColors,
-          borderWidth: 0,
-          hoverBorderWidth: 0,
-          hoverOffset: 8,
-          spacing: 2,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: true,
-        aspectRatio: 1,
-        cutout: '62%',
-        plugins: {
-          legend: {
-            position: 'bottom',
-            labels: {
-              color: theme.textColor,
-              padding: 15,
-              usePointStyle: true,
-              pointStyle: 'circle',
-            }
-          },
-          tooltip: {
-            backgroundColor: theme.tooltipBg,
-            titleColor: theme.tooltipText,
-            bodyColor: theme.textColor,
-            borderColor: theme.tooltipBorder,
-            borderWidth: 1,
-            padding: 10,
-          }
-        }
-      }
+  function formatCLP(value) {
+    return new Intl.NumberFormat('es-CL', {
+      style: 'currency',
+      currency: 'CLP',
+      maximumFractionDigits: 0,
+    }).format(Number(value) || 0);
+  }
+
+  function formatCompactCLP(value) {
+    const n = Number(value) || 0;
+    if (n >= 1000000) return '$' + (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1000) return '$' + Math.round(n / 1000) + 'k';
+    return '$' + Math.round(n);
+  }
+
+  function cssVar(name, fallback) {
+    const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    return val || fallback;
+  }
+
+  function getTheme() {
+    const isLight = document.documentElement.classList.contains('light-mode');
+    return {
+      isLight: isLight,
+      text: cssVar('--text-muted', '#847d9e'),
+      textPrimary: cssVar('--text-primary', '#f5f3ff'),
+      grid: isLight ? 'rgba(109, 40, 217, 0.08)' : 'rgba(167, 139, 250, 0.10)',
+      tooltipBg: isLight ? 'rgba(24, 19, 38, 0.94)' : 'rgba(18, 16, 29, 0.96)',
+      tooltipBorder: isLight ? 'rgba(124, 58, 237, 0.25)' : 'rgba(167, 139, 250, 0.28)',
+      barStart: isLight ? 'rgba(124, 58, 237, 0.92)' : 'rgba(168, 85, 247, 0.92)',
+      barEnd: isLight ? 'rgba(147, 51, 234, 0.35)' : 'rgba(124, 58, 237, 0.28)',
+      barHover: isLight ? '#6d28d9' : '#c084fc',
+      cutoutBorder: isLight ? '#ffffff' : '#12101d',
+    };
+  }
+
+  function buildBarGradient(ctx, theme) {
+    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
+    gradient.addColorStop(0, theme.barStart);
+    gradient.addColorStop(1, theme.barEnd);
+    return gradient;
+  }
+
+  function renderCategoryLegend(labels, values, colors, total) {
+    const legend = document.getElementById('categoryLegend');
+    if (!legend) return;
+    legend.innerHTML = '';
+
+    labels.forEach(function (label, idx) {
+      const value = Number(values[idx]) || 0;
+      const pct = total > 0 ? Math.round((value / total) * 100) : 0;
+
+      const row = document.createElement('div');
+      row.className = 'ef-legend-item';
+
+      const left = document.createElement('div');
+      left.className = 'ef-legend-left';
+      const dot = document.createElement('span');
+      dot.className = 'ef-legend-dot';
+      dot.style.backgroundColor = colors[idx];
+      const name = document.createElement('span');
+      name.className = 'ef-legend-name';
+      name.textContent = label;
+      left.appendChild(dot);
+      left.appendChild(name);
+
+      const right = document.createElement('div');
+      right.className = 'ef-legend-right';
+      const val = document.createElement('span');
+      val.className = 'ef-legend-value';
+      val.textContent = formatCLP(value);
+      const pctEl = document.createElement('span');
+      pctEl.className = 'ef-legend-pct';
+      pctEl.textContent = pct + '%';
+      right.appendChild(val);
+      right.appendChild(pctEl);
+
+      row.appendChild(left);
+      row.appendChild(right);
+      legend.appendChild(row);
     });
-  });
+  }
 
-fetch('{% url "api_expenses_by_month" %}')
-  .then(response => response.json())
-  .then(data => {
-    const theme = getChartTheme();
-    const ctx = document.getElementById('monthlyChart').getContext('2d');
-    new Chart(ctx, {
-      type: 'bar',
-      data: {
-        labels: data.labels,
-        datasets: [{
-          label: 'Gastos ($)',
-          data: data.data,
-          backgroundColor: theme.barFill,
-          borderColor: theme.barBorder,
-          borderWidth: 1,
-          borderRadius: 8,
-          borderSkipped: false,
-          maxBarThickness: 38,
-        }]
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        layout: {
-          padding: {
-            top: 4,
-          }
-        },
-        scales: {
-          y: {
-            beginAtZero: true,
-            grid: {
-              color: theme.gridColor,
-            },
-            ticks: {
-              color: theme.textColor,
-              padding: 8,
-            }
-          },
-          x: {
-            grid: {
-              display: false,
-            },
-            ticks: {
-              color: theme.textColor,
-              maxRotation: 0,
-            }
-          }
-        },
-        plugins: {
-          legend: {
-            labels: {
-              color: theme.textColor,
-            }
-          },
-          tooltip: {
-            backgroundColor: theme.tooltipBg,
-            titleColor: theme.tooltipText,
-            bodyColor: theme.textColor,
-            borderColor: theme.tooltipBorder,
-            borderWidth: 1,
-            padding: 10,
-          }
-        }
+  fetch('{% url "api_expenses_by_category" %}')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      const labels = data.labels || [];
+      const values = data.data || [];
+      const total = values.reduce(function (acc, v) { return acc + (Number(v) || 0); }, 0);
+
+      if (!labels.length || total <= 0) {
+        document.getElementById('categoryChartContainer').classList.add('d-none');
+        document.getElementById('categoryEmpty').classList.remove('d-none');
+        return;
       }
+
+      const colors = labels.map(function (label, idx) {
+        return categoryColorMap[label] || fallbackPalette[idx % fallbackPalette.length];
+      });
+      document.getElementById('categoryTotalLabel').textContent = formatCompactCLP(total);
+      renderCategoryLegend(labels, values, colors, total);
+
+      const theme = getTheme();
+      const ctx = document.getElementById('categoryChart').getContext('2d');
+      categoryChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: labels,
+          datasets: [{
+            data: values,
+            backgroundColor: colors,
+            borderColor: theme.cutoutBorder,
+            borderWidth: 2,
+            hoverOffset: 6,
+            borderRadius: 6,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: true,
+          aspectRatio: 1,
+          cutout: '72%',
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: theme.tooltipBg,
+              titleColor: '#f5f3ff',
+              bodyColor: '#c5bfd9',
+              borderColor: theme.tooltipBorder,
+              borderWidth: 1,
+              padding: 10,
+              cornerRadius: 10,
+              callbacks: {
+                label: function (context) {
+                  const v = Number(context.parsed) || 0;
+                  const pct = total > 0 ? ((v / total) * 100).toFixed(1) : '0';
+                  return ' ' + formatCLP(v) + ' (' + pct + '%)';
+                },
+              },
+            },
+          },
+        },
+      });
     });
+
+  fetch('{% url "api_expenses_by_month" %}')
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      const theme = getTheme();
+      const ctx = document.getElementById('monthlyChart').getContext('2d');
+      monthlyChartInstance = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: data.labels || [],
+          datasets: [{
+            label: 'Gastos',
+            data: data.data || [],
+            backgroundColor: buildBarGradient(ctx, theme),
+            hoverBackgroundColor: theme.barHover,
+            borderWidth: 0,
+            borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 2, bottomRight: 2 },
+            borderSkipped: false,
+            maxBarThickness: 32,
+          }],
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            y: {
+              beginAtZero: true,
+              border: { display: false },
+              grid: { color: theme.grid },
+              ticks: {
+                color: theme.text,
+                font: { size: 11 },
+                padding: 8,
+                callback: function (value) { return formatCompactCLP(value); },
+              },
+            },
+            x: {
+              border: { display: false },
+              grid: { display: false },
+              ticks: {
+                color: theme.text,
+                font: { size: 11 },
+                maxRotation: 0,
+                autoSkip: true,
+                maxTicksLimit: 8,
+              },
+            },
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: theme.tooltipBg,
+              titleColor: '#f5f3ff',
+              bodyColor: '#c5bfd9',
+              borderColor: theme.tooltipBorder,
+              borderWidth: 1,
+              padding: 10,
+              cornerRadius: 10,
+              displayColors: false,
+              callbacks: {
+                label: function (context) { return formatCLP(context.parsed.y); },
+              },
+            },
+          },
+        },
+      });
+    });
+
+  // Dynamically re-theme charts on dark/light toggle
+  window.addEventListener('expenseflow:themechange', function () {
+    const theme = getTheme();
+    if (categoryChartInstance) {
+      categoryChartInstance.data.datasets[0].borderColor = theme.cutoutBorder;
+      categoryChartInstance.options.plugins.tooltip.backgroundColor = theme.tooltipBg;
+      categoryChartInstance.options.plugins.tooltip.borderColor = theme.tooltipBorder;
+      categoryChartInstance.update('none');
+    }
+    if (monthlyChartInstance) {
+      const ctx = monthlyChartInstance.ctx;
+      monthlyChartInstance.data.datasets[0].backgroundColor = buildBarGradient(ctx, theme);
+      monthlyChartInstance.data.datasets[0].hoverBackgroundColor = theme.barHover;
+      monthlyChartInstance.options.scales.y.grid.color = theme.grid;
+      monthlyChartInstance.options.scales.y.ticks.color = theme.text;
+      monthlyChartInstance.options.scales.x.ticks.color = theme.text;
+      monthlyChartInstance.options.plugins.tooltip.backgroundColor = theme.tooltipBg;
+      monthlyChartInstance.options.plugins.tooltip.borderColor = theme.tooltipBorder;
+      monthlyChartInstance.update('none');
+    }
   });
+})();
 </script>
 {% endblock script %}

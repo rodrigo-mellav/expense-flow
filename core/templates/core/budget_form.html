@@ -1,36 +1,39 @@
 {% extends 'core/base.html' %}
 
-{% block titulo %}Editar Presupuesto{% endblock titulo %}
+{% block titulo %}Editar presupuesto - ExpenseFlow{% endblock titulo %}
 
 {% block contenido %}
-<div class="main-panel">
-  <div class="content-wrapper form-shell responsive-form-shell">
-    <div class="row justify-content-center">
-      <div class="col-lg-6 grid-margin stretch-card">
-        <div class="card responsive-form-card">
-          <div class="card-body">
-            <h4 class="card-title mb-4">Configurar Presupuesto Mensual</h4>
-            <p class="text-muted mb-4">Define tu presupuesto mensual para hacer seguimiento de tus gastos.</p>
-            
-            <form method="post">
-              {% csrf_token %}
-              <div class="form-group mb-3">
-                {{ form.monthly_budget.label_tag }}
-                {{ form.monthly_budget }}
-                {% if form.monthly_budget.errors %}
-                  <small class="text-danger">{{ form.monthly_budget.errors }}</small>
-                {% endif %}
-              </div>
-              
-              <div class="d-flex gap-2">
-                <button type="submit" class="btn btn-primary">Guardar Presupuesto</button>
-                <a href="{% url 'dashboard' %}" class="btn btn-outline-light">Cancelar</a>
-              </div>
-            </form>
-          </div>
-        </div>
-      </div>
+<div class="ef-narrow ef-stack">
+  <header class="ef-page-header mb-0">
+    <div class="ef-page-header-text">
+      <a href="{% url 'dashboard' %}" class="ef-link-muted mb-2">
+        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+        <span>Volver al panel</span>
+      </a>
+      <h1 class="ef-page-title">Presupuesto mensual</h1>
+      <p class="ef-page-subtitle">Define tu límite mensual para hacer seguimiento de tus gastos.</p>
     </div>
-  </div>
+  </header>
+
+  <article class="ef-card ef-card-pad">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="form-group mb-0">
+        <label for="{{ form.monthly_budget.id_for_label }}">{{ form.monthly_budget.label }}</label>
+        <div class="ef-amount-input-wrap">
+          <span class="ef-amount-prefix" aria-hidden="true">$</span>
+          {{ form.monthly_budget }}
+        </div>
+        {% if form.monthly_budget.errors %}
+        <small class="text-danger d-block mt-1">{{ form.monthly_budget.errors|striptags }}</small>
+        {% endif %}
+      </div>
+
+      <div class="ef-form-actions">
+        <a href="{% url 'dashboard' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
+        <button type="submit" class="ef-btn ef-btn-primary">Guardar presupuesto</button>
+      </div>
+    </form>
+  </article>
 </div>
 {% endblock contenido %}
