@@ -49,37 +49,29 @@ ExpenseFlow es una herramienta de gestión financiera basada en Django diseñada
    cd expense-flow
    ```
 
-2. **Crear el entorno virtual, instalar dependencias y preparar la base de datos**
+2. **Crear el entorno virtual e instalar dependencias**
 
    PowerShell en Windows:
    ```powershell
    py -m venv .venv
    .\.venv\Scripts\python.exe -m pip install --upgrade pip
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+3. **Preparar la base de datos**
+   ```powershell
    .\.venv\Scripts\python.exe manage.py migrate
    ```
 
-   macOS/Linux:
-   ```bash
-   python3 -m venv .venv
-   .venv/bin/python -m pip install --upgrade pip
-   .venv/bin/python -m pip install -r requirements.txt
-   .venv/bin/python manage.py migrate
-   ```
+   `db.sqlite3` no se versiona por privacidad y para mantener limpio el repositorio. Cada entorno genera su propia base de datos local al ejecutar las migraciones.
 
-3. **Iniciar el servidor de desarrollo**
-
-   PowerShell:
+4. **Crear el acceso e iniciar el servidor**
    ```powershell
+   .\.venv\Scripts\python.exe manage.py createsuperuser
    .\.venv\Scripts\python.exe manage.py runserver
    ```
 
-   macOS/Linux:
-   ```bash
-   .venv/bin/python manage.py runserver
-   ```
-
-4. Abre `http://127.0.0.1:8000/` y crea una cuenta desde la aplicación. Para acceder al admin, crea una cuenta con `createsuperuser`.
+   También puedes iniciar el servidor y registrarte desde la interfaz en `http://127.0.0.1:8000/register/`.
 
 ### Sugerencias automáticas de categoría
 
