@@ -13,7 +13,7 @@ from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Expense, RecurrenceAction
+from .models import Budget, Expense, RecurrenceAction, UserProfile
 from .services.categorizer import suggest_category
 from .services.recurring import (
 	advance_recurring_expenses,
@@ -430,3 +430,172 @@ class RecurringExpenseTests(TestCase):
 			Expense.objects.active().filter(recurrence_parent=template).count(),
 			4,
 		)
+
+
+class ProfileAndCurrencyTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="profileuser", password="test12345")
+		self.client.force_login(self.user)
+
+	def test_profile_requires_authentication(self):
+		self.client.logout()
+		response = self.client.get(reverse("profile_edit"))
+		self.assertEqual(response.status_code, 302)
+		self.assertIn(reverse("login"), response.url)
+
+	def test_profile_edit_updates_user_currency_and_budget(self):
+		response = self.client.post(
+			reverse("profile_edit"),
+			{
+				"first_name": "Ana",
+				"last_name": "Soto",
+				"email": "ana@example.com",
+				"age": "26",
+				"currency": UserProfile.CURRENCY_USD,
+				"monthly_budget": "1200.50",
+				"monthly_income": "2500.00",
+				"payday": "28",
+			},
+		)
+		self.assertEqual(response.status_code, 302)
+		self.assertEqual(response["Location"], reverse("profile_edit"))
+		self.user.refresh_from_db()
+		profile = UserProfile.objects.get(user=self.user)
+		budget = Budget.objects.get(user=self.user)
+		self.assertEqual(self.user.first_name, "Ana")
+		self.assertEqual(profile.currency, UserProfile.CURRENCY_USD)
+		self.assertEqual(profile.age, 26)
+		self.assertEqual(profile.payday, 28)
+		self.assertEqual(budget.monthly_budget, Decimal("1200.50"))
+
+	def test_budget_form_hides_decimals_for_clp_and_shows_for_eur(self):
+		from .forms import BudgetForm
+
+		budget = Budget.objects.create(user=self.user, monthly_budget=Decimal("550000.00"))
+		clp_form = BudgetForm(instance=budget, currency_meta=UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP))
+		self.assertIn('value="550000"', str(clp_form["monthly_budget"]))
+		self.assertNotIn('value="550000.00"', str(clp_form["monthly_budget"]))
+
+		eur_form = BudgetForm(instance=budget, currency_meta=UserProfile.get_currency_meta(UserProfile.CURRENCY_EUR))
+		self.assertIn('value="550000.00"', str(eur_form["monthly_budget"]))
+
+
+class FinancialAutomationTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="autouser", password="test12345")
+		self.budget = Budget.objects.create(user=self.user, monthly_budget=Decimal("500000.00"))
+		self.profile = UserProfile.objects.create(
+			user=self.user,
+			currency=UserProfile.CURRENCY_CLP,
+			monthly_income=Decimal("400000.00"),
+			income_frequency=UserProfile.INCOME_FREQUENCY_MONTHLY,
+			payday=5,
+			auto_income=True,
+		)
+
+	def test_manual_goal_contribution_deducts_from_budget(self):
+		from .models import SavingGoal, SavingGoalContribution
+
+		goal = SavingGoal.objects.create(
+			user=self.user,
+			title="Fondo emergencia",
+			target_amount=Decimal("200000.00"),
+			saved_amount=Decimal("50000.00"),
+		)
+		self.client.force_login(self.user)
+		response = self.client.post(
+			reverse("saving_goal_contribute", args=[goal.pk]),
+			{"amount": "30000", "note": "Extra", "deduct_from_budget": "on"},
+		)
+		self.assertEqual(response.status_code, 302)
+		goal.refresh_from_db()
+		self.budget.refresh_from_db()
+		self.assertEqual(goal.saved_amount, Decimal("80000.00"))
+		self.assertEqual(self.budget.monthly_budget, Decimal("470000.00"))
+		self.assertEqual(SavingGoalContribution.objects.filter(goal=goal, source="manual").count(), 1)
+
+	def test_auto_goal_contribution_is_idempotent_and_caps_at_target(self):
+		from .models import SavingGoal, SavingGoalContribution
+		from .services.automation import sync_auto_goal_contributions
+
+		goal = SavingGoal.objects.create(
+			user=self.user,
+			title="Notebook",
+			target_amount=Decimal("100000.00"),
+			saved_amount=Decimal("80000.00"),
+			auto_contribute=True,
+			auto_amount=Decimal("50000.00"),
+			auto_day=10,
+			deduct_from_budget=True,
+		)
+
+		self.assertEqual(sync_auto_goal_contributions(self.user, as_of=date(2026, 12, 9)), 0)
+		self.assertEqual(sync_auto_goal_contributions(self.user, as_of=date(2026, 12, 10)), 1)
+		self.assertEqual(sync_auto_goal_contributions(self.user, as_of=date(2026, 12, 15)), 0)
+
+		goal.refresh_from_db()
+		self.budget.refresh_from_db()
+		self.assertEqual(goal.saved_amount, Decimal("100000.00"))
+		self.assertEqual(self.budget.monthly_budget, Decimal("480000.00"))
+		self.assertEqual(SavingGoalContribution.objects.filter(goal=goal, source="auto").count(), 1)
+
+	def test_auto_income_monthly_and_biweekly_are_idempotent(self):
+		from .models import IncomeCreditLog
+		from .services.automation import sync_auto_income
+
+		# Monthly
+		self.assertEqual(sync_auto_income(self.user, as_of=date(2026, 12, 4)), 0)
+		self.assertEqual(sync_auto_income(self.user, as_of=date(2026, 12, 5)), 1)
+		self.assertEqual(sync_auto_income(self.user, as_of=date(2026, 12, 10)), 0)
+		self.budget.refresh_from_db()
+		self.assertEqual(self.budget.monthly_budget, Decimal("900000.00"))
+
+		# Switch to biweekly with second payday on 20th
+		self.profile.income_frequency = UserProfile.INCOME_FREQUENCY_BIWEEKLY
+		self.profile.payday_second = 20
+		self.profile.monthly_income = Decimal("250000.00")
+		self.profile.save()
+
+		self.assertEqual(sync_auto_income(self.user, as_of=date(2026, 12, 20)), 1)
+		self.assertEqual(sync_auto_income(self.user, as_of=date(2026, 12, 25)), 0)
+		self.budget.refresh_from_db()
+		self.assertEqual(self.budget.monthly_budget, Decimal("1150000.00"))
+		self.assertEqual(IncomeCreditLog.objects.filter(user=self.user).count(), 2)
+
+	def test_toggle_pin_prioritizes_goal_and_is_scoped_to_owner(self):
+		from .models import SavingGoal
+
+		g1 = SavingGoal.objects.create(user=self.user, title="Meta 1", target_amount=Decimal("100000.00"))
+		g2 = SavingGoal.objects.create(user=self.user, title="Meta 2", target_amount=Decimal("100000.00"))
+		self.client.force_login(self.user)
+
+		response = self.client.post(reverse("saving_goal_toggle_pin", args=[g1.pk]))
+		self.assertEqual(response.status_code, 302)
+		g1.refresh_from_db()
+		self.assertTrue(g1.is_pinned)
+		self.assertEqual(list(SavingGoal.objects.filter(user=self.user)), [g1, g2])
+
+	def test_priority_ordering_and_deadline_urgency(self):
+		from datetime import timedelta
+		from .models import SavingGoal
+		from .views import _ordered_saving_goals
+
+		low = SavingGoal.objects.create(user=self.user, title="Baja", target_amount=Decimal("100000.00"), priority=SavingGoal.PRIORITY_LOW)
+		high = SavingGoal.objects.create(
+			user=self.user,
+			title="Alta urgente",
+			target_amount=Decimal("100000.00"),
+			priority=SavingGoal.PRIORITY_HIGH,
+			deadline=timezone.localdate() + timedelta(days=5),
+		)
+		med = SavingGoal.objects.create(
+			user=self.user,
+			title="Media",
+			target_amount=Decimal("100000.00"),
+			priority=SavingGoal.PRIORITY_MEDIUM,
+			deadline=timezone.localdate() + timedelta(days=5),
+		)
+
+		self.assertEqual(list(_ordered_saving_goals(self.user)), [high, med, low])
+		self.assertTrue(high.is_deadline_urgent)
+		self.assertFalse(med.is_deadline_urgent)

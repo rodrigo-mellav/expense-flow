@@ -1,5 +1,6 @@
 from io import BytesIO
 from decimal import Decimal
+from xml.sax.saxutils import escape
 
 from django.utils import timezone
 from reportlab.lib import colors
@@ -91,7 +92,7 @@ def build_pdf_report(user, expenses, generated_at=None):
 
     elements = [
         Paragraph("ExpenseFlow - Reporte de gastos", title_style),
-        Paragraph(f"Usuario: {user.get_full_name() or user.username}", meta_style),
+        Paragraph(f"Usuario: {escape(user.get_full_name() or user.username)}", meta_style),
         Paragraph(f"Fecha de generación: {generated_at.strftime('%d/%m/%Y')}", meta_style),
         Spacer(1, 6),
         table,

@@ -17,10 +17,13 @@ from .views import (
     export_expenses_xlsx,
     home,
     index,
+    profile_edit,
     register,
+    saving_goal_contribute,
     saving_goal_create,
     saving_goal_delete,
     saving_goal_edit,
+    saving_goal_toggle_pin,
     saving_goals_list,
     undo_recurrence_action,
 )
@@ -53,12 +56,17 @@ urlpatterns = [
     path('api/expenses-by-category/', api_expenses_by_category, name="api_expenses_by_category"),
     path('api/expenses-by-month/', api_expenses_by_month, name="api_expenses_by_month"),
     
+    # Profile & Preferences
+    path('profile/', profile_edit, name="profile_edit"),
+
     # Budget
     path('budget/edit/', budget_edit, name="budget_edit"),
     
     # Saving Goals
     path('saving-goals/', saving_goals_list, name="saving_goals_list"),
     path('saving-goals/add/', saving_goal_create, name="saving_goal_create"),
+    path('saving-goals/<int:pk>/contribute/', saving_goal_contribute, name="saving_goal_contribute"),
+    path('saving-goals/<int:pk>/pin/', saving_goal_toggle_pin, name="saving_goal_toggle_pin"),
     path('saving-goals/<int:pk>/edit/', saving_goal_edit, name="saving_goal_edit"),
     path('saving-goals/<int:pk>/delete/', saving_goal_delete, name="saving_goal_delete"),
 ]

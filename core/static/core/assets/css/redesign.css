@@ -1663,17 +1663,18 @@ html.light-mode input[type="month"]::-webkit-calendar-picker-indicator {
 
 .ef-goal-top {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0.6rem;
-  margin-bottom: 0.55rem;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
 }
 
 .ef-goal-name {
   display: flex;
-  align-items: center;
-  gap: 0.55rem;
+  align-items: flex-start;
+  gap: 0.65rem;
   min-width: 0;
+  flex: 1 1 auto;
 }
 
 .ef-goal-emoji {
@@ -1693,9 +1694,10 @@ html.light-mode input[type="month"]::-webkit-calendar-picker-indicator {
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.3;
+  word-break: break-word;
+  overflow: visible;
+  white-space: normal;
 }
 
 .ef-goal-nums {
@@ -1712,6 +1714,209 @@ html.light-mode input[type="month"]::-webkit-calendar-picker-indicator {
 .ef-goal-nums strong {
   color: var(--text-primary);
   font-weight: 600;
+}
+
+/* Goal Action Buttons & Clean Inline Checkbox (avoids Bootstrap 4 negative margin overlap) */
+.ef-goal-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.ef-goal-actions form {
+  margin: 0;
+  display: inline-flex;
+}
+
+.ef-pin-btn.is-pinned {
+  background: var(--accent-tint);
+  border-color: var(--border-strong);
+  color: var(--accent-soft) !important;
+}
+
+.ef-pin-btn.is-pinned:hover {
+  background: var(--accent);
+  color: #fff !important;
+}
+
+.ef-check-row {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  cursor: pointer;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+  margin: 0;
+  padding-left: 0;
+}
+
+.ef-check-row input[type="checkbox"],
+.ef-checkbox {
+  position: static !important;
+  margin: 0 !important;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Global Bootstrap 4 compatibility fixes: gap utilities & safe checkbox flow */
+.gap-0 { gap: 0 !important; }
+.gap-1 { gap: 0.35rem !important; }
+.gap-2 { gap: 0.55rem !important; }
+.gap-3 { gap: 0.9rem !important; }
+.gap-4 { gap: 1.25rem !important; }
+
+.form-check-input:not(.ef-switch-input) {
+  position: static !important;
+  margin: 0 !important;
+  flex-shrink: 0;
+  accent-color: var(--accent);
+}
+
+.ef-switch input[type="checkbox"] {
+  position: absolute !important;
+  opacity: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0 !important;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* Clean Glassmorphic Modal */
+.ef-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(9, 8, 15, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: efFadeIn 0.16s ease;
+}
+
+.ef-modal-backdrop[hidden] {
+  display: none !important;
+}
+
+.ef-modal {
+  width: min(560px, 100%);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+  border-radius: var(--radius-xl);
+  background: var(--bg-surface-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-elevated);
+  padding: 1.35rem 1.45rem;
+  animation: efModalIn 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ef-modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1.1rem;
+}
+
+.ef-modal-title {
+  font-size: 1.12rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+  margin: 0;
+}
+
+body.ef-modal-open {
+  overflow: hidden;
+}
+
+@keyframes efFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes efModalIn {
+  from { opacity: 0; transform: translateY(10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Segmented Priority Control (Baja / Media / Alta) */
+.ef-segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.25rem;
+  padding: 0.25rem;
+  min-height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.ef-segment-option {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ef-segment-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.ef-segment-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  min-height: 34px;
+  padding: 0.3rem 0.5rem;
+  border-radius: var(--radius-sm);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: background 0.16s ease, color 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+  border: 1px solid transparent;
+}
+
+.ef-segment-option:hover .ef-segment-label {
+  color: var(--text-primary);
+}
+
+.ef-segment-option input[type="radio"]:focus-visible + .ef-segment-label {
+  box-shadow: var(--focus-ring);
+}
+
+.ef-segment-option input[type="radio"]:checked + .ef-segment-label[data-priority="low"] {
+  background: var(--bg-surface-elevated);
+  color: var(--text-secondary);
+  border-color: var(--border-strong);
+}
+
+.ef-segment-option input[type="radio"]:checked + .ef-segment-label[data-priority="medium"] {
+  background: var(--accent-tint);
+  color: var(--accent-soft);
+  border-color: var(--border-strong);
+}
+
+.ef-segment-option input[type="radio"]:checked + .ef-segment-label[data-priority="high"] {
+  background: var(--warning-bg);
+  color: var(--warning);
+  border-color: var(--warning-border);
 }
 
 /* ==========================================================================
@@ -2294,6 +2499,10 @@ html.light-mode input[type="month"]::-webkit-calendar-picker-indicator {
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
   min-height: 48px;
+}
+
+body[data-currency-code="USD"] .ef-amount-input-wrap .form-control {
+  padding-left: 3.15rem;
 }
 
 /* Category Chips */

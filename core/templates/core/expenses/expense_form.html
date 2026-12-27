@@ -47,9 +47,9 @@
         <div class="ef-core-group">
           <div class="ef-grid ef-grid-2" style="gap: 0.85rem;">
             <div class="form-group mb-0">
-              <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }} (CLP)</label>
+              <label for="{{ form.amount.id_for_label }}">{{ form.amount.label }} ({{ user_currency.code }})</label>
               <div class="ef-amount-input-wrap">
-                <span class="ef-amount-prefix" aria-hidden="true">$</span>
+                <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
                 {{ form.amount }}
               </div>
               {% if form.amount.errors %}
@@ -266,13 +266,19 @@
 
     const categoryPills = document.querySelectorAll('#categoryPills .category-pill');
 
+    const curCode = document.body.dataset.currencyCode || 'CLP';
+    const curDecimals = Number(document.body.dataset.currencyDecimals || '0');
+    const curLocale = document.body.dataset.currencyLocale || 'es-CL';
+    const curSymbol = document.body.dataset.currencySymbol || '$';
+
     function formatCurrency(value) {
       const amount = parseFloat(value);
-      if (Number.isNaN(amount)) return '$0';
-      return new Intl.NumberFormat('es-CL', {
+      if (Number.isNaN(amount)) return curSymbol + (curDecimals === 0 ? '0' : '0.00');
+      return new Intl.NumberFormat(curLocale, {
         style: 'currency',
-        currency: 'CLP',
-        maximumFractionDigits: 0,
+        currency: curCode,
+        minimumFractionDigits: curDecimals,
+        maximumFractionDigits: curDecimals,
       }).format(amount);
     }
 

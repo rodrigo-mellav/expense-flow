@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize category_tags %}
+{% load category_tags currency_tags l10n %}
 
 {% block titulo %}Panel financiero - ExpenseFlow{% endblock titulo %}
 
@@ -36,7 +36,7 @@
       </div>
       <div class="ef-kpi-body">
         <p class="ef-kpi-label ef-kpi-label-mobile">Gastos totales</p>
-        <div class="ef-kpi-value">${{ total_expenses|floatformat:0|intcomma }}</div>
+        <div class="ef-kpi-value">{{ total_expenses|money:user_currency }}</div>
         <p class="ef-kpi-meta">Acumulado histórico</p>
       </div>
     </article>
@@ -50,7 +50,7 @@
       </div>
       <div class="ef-kpi-body">
         <p class="ef-kpi-label ef-kpi-label-mobile">Este mes</p>
-        <div class="ef-kpi-value">${{ total_this_month|floatformat:0|intcomma }}</div>
+        <div class="ef-kpi-value">{{ total_this_month|money:user_currency }}</div>
         <p class="ef-kpi-meta">
           <i class="mdi mdi-flash-outline" aria-hidden="true"></i>
           Mes en curso
@@ -91,8 +91,8 @@
 
       {% if monthly_budget %}
         <div class="ef-budget-amount-row">
-          <span class="ef-budget-main tabular-nums">${{ total_this_month|floatformat:0|intcomma }}</span>
-          <span class="ef-budget-cap tabular-nums">de ${{ monthly_budget|floatformat:0|intcomma }}</span>
+          <span class="ef-budget-main tabular-nums">{{ total_this_month|money:user_currency }}</span>
+          <span class="ef-budget-cap tabular-nums">de {{ monthly_budget|money:user_currency }}</span>
         </div>
 
         <div class="ef-progress" role="progressbar" aria-valuenow="{{ budget_percentage }}" aria-valuemin="0" aria-valuemax="100" aria-label="Uso del presupuesto mensual">
@@ -103,12 +103,12 @@
           {% if remaining_budget >= 0 %}
           <span class="ef-budget-status is-ok tabular-nums">
             <i class="mdi mdi-check-circle-outline" aria-hidden="true"></i>
-            Disponible: ${{ remaining_budget|floatformat:0|intcomma }}
+            Disponible: {{ remaining_budget|money:user_currency }}
           </span>
           {% else %}
           <span class="ef-budget-status is-over tabular-nums">
             <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
-            Excedido por: ${{ remaining_budget|floatformat:0|intcomma }}
+            Excedido por: {{ remaining_budget|money:user_currency }}
           </span>
           {% endif %}
           <span class="ef-pill {% if remaining_budget < 0 %}ef-pill-danger{% elif budget_percentage >= 85 %}ef-pill-warning{% else %}ef-pill-accent{% endif %} tabular-nums">
@@ -146,19 +146,39 @@
           <div class="ef-goal-top">
             <div class="ef-goal-name">
               <span class="ef-goal-emoji" aria-hidden="true">{{ goal.emoji }}</span>
-              <span class="ef-goal-title">{{ goal.title }}</span>
+              <div style="min-width:0;">
+                <div class="d-flex align-items-center gap-2 flex-wrap">
+                  <span class="ef-goal-title">{{ goal.title }}</span>
+                  {% if goal.priority == 'high' %}
+                  <span class="ef-pill ef-pill-warning" style="padding:0.12rem 0.45rem;font-size:0.65rem;">Alta</span>
+                  {% elif goal.priority == 'medium' %}
+                  <span class="ef-pill ef-pill-accent" style="padding:0.12rem 0.45rem;font-size:0.65rem;">Media</span>
+                  {% else %}
+                  <span class="ef-pill ef-pill-neutral" style="padding:0.12rem 0.45rem;font-size:0.65rem;">Baja</span>
+                  {% endif %}
+                  {% if goal.is_pinned %}
+                  <i class="mdi mdi-pin" style="color:var(--accent-soft);font-size:0.88rem;" title="Meta fijada" aria-label="Meta fijada"></i>
+                  {% endif %}
+                </div>
+                {% if goal.is_deadline_urgent %}
+                <span class="ef-pill ef-pill-danger mt-1" style="padding:0.12rem 0.45rem;font-size:0.65rem;">
+                  <i class="mdi mdi-alert-outline" aria-hidden="true"></i>
+                  {% if goal.days_until_deadline < 0 %}Vencida{% elif goal.days_until_deadline == 0 %}Vence hoy{% else %}Vence en {{ goal.days_until_deadline }} d{% endif %}
+                </span>
+                {% endif %}
+              </div>
             </div>
             <a href="{% url 'saving_goal_edit' goal.pk %}" class="ef-btn ef-btn-ghost ef-btn-icon" title="Editar meta" aria-label="Editar {{ goal.title }}">
               <i class="mdi mdi-pencil-outline" aria-hidden="true"></i>
             </a>
           </div>
 
-          <div class="ef-progress" role="progressbar" aria-valuenow="{{ goal.get_percentage }}" aria-valuemin="0" aria-valuemax="100">
-            <div class="ef-progress-bar {% if goal.get_percentage >= 100 %}is-success{% endif %}" style="width: {{ goal.get_percentage }}%;"></div>
+          <div class="ef-progress" role="progressbar" aria-valuenow="{{ goal.get_percentage|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
+            <div class="ef-progress-bar {% if goal.get_percentage >= 100 %}is-success{% endif %}" style="width: {{ goal.get_percentage|unlocalize }}%;"></div>
           </div>
 
           <div class="ef-goal-nums">
-            <span><strong>${{ goal.saved_amount|floatformat:0|intcomma }}</strong> / ${{ goal.target_amount|floatformat:0|intcomma }}</span>
+            <span><strong>{{ goal.saved_amount|money:user_currency }}</strong> / {{ goal.target_amount|money:user_currency }}</span>
             <span>{{ goal.get_percentage }}%{% if goal.deadline %} · {{ goal.deadline|date:"d/m/Y" }}{% endif %}</span>
           </div>
         </div>
@@ -207,7 +227,7 @@
             <div class="ef-row-meta">{{ expense.date|date:"d/m/Y" }} · {{ expense.get_category_display }}</div>
           </div>
           <div class="ef-row-right">
-            <span class="ef-amount">${{ expense.amount|floatformat:0|intcomma }}</span>
+            <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
           </div>
         </div>
         {% endfor %}
@@ -241,7 +261,7 @@
             <div class="ef-row-meta">Próx. {{ expense.next_occurrence|date:"d/m/Y" }} · {{ expense.recurrence_frequency_label }}</div>
           </div>
           <div class="ef-row-right">
-            <span class="ef-amount">${{ expense.amount|floatformat:0|intcomma }}</span>
+            <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
           </div>
         </div>
         {% endfor %}
@@ -290,7 +310,7 @@
           </div>
         </div>
         <div class="ef-row-right">
-          <span class="ef-amount">${{ expense.amount|floatformat:0|intcomma }}</span>
+          <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
           <i class="mdi mdi-chevron-right text-muted" aria-hidden="true"></i>
         </div>
       </a>

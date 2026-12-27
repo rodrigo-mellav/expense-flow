@@ -2,7 +2,7 @@ import uuid
 
 from django.conf import settings
 from django.db import models
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 
 class ExpenseQuerySet(models.QuerySet):
@@ -159,6 +159,15 @@ class Budget(models.Model):
 
 
 class SavingGoal(models.Model):
+    PRIORITY_HIGH = "high"
+    PRIORITY_MEDIUM = "medium"
+    PRIORITY_LOW = "low"
+    PRIORITY_CHOICES = [
+        (PRIORITY_LOW, "Baja"),
+        (PRIORITY_MEDIUM, "Media"),
+        (PRIORITY_HIGH, "Alta"),
+    ]
+
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -186,11 +195,41 @@ class SavingGoal(models.Model):
         default="🎯",
         help_text="Emoji representativo de la meta",
     )
+    priority = models.CharField(
+        max_length=10,
+        choices=PRIORITY_CHOICES,
+        default=PRIORITY_MEDIUM,
+        help_text="Prioridad de la meta de ahorro",
+    )
+    auto_contribute = models.BooleanField(
+        default=False,
+        help_text="Activar abono mensual automático",
+    )
+    auto_amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Monto a abonar automáticamente cada mes",
+    )
+    auto_day = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Día del mes para realizar el abono (1-31)",
+    )
+    deduct_from_budget = models.BooleanField(
+        default=True,
+        help_text="Descontar el abono del presupuesto mensual",
+    )
+    is_pinned = models.BooleanField(
+        default=False,
+        help_text="Fijar esta meta como prioritaria",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
-        ordering = ["-created_at"]
+        ordering = ["-is_pinned", "-created_at"]
 
     def __str__(self):
         return f"{self.title} - {self.user.username}"
@@ -206,3 +245,180 @@ class SavingGoal(models.Model):
         """Calcula cuánto falta para completar la meta"""
         remaining = self.target_amount - self.saved_amount
         return max(0, remaining)
+
+    @property
+    def days_until_deadline(self):
+        if not self.deadline:
+            return None
+        from django.utils import timezone
+        return (self.deadline - timezone.localdate()).days
+
+    @property
+    def is_deadline_urgent(self):
+        days = self.days_until_deadline
+        return (
+            self.priority == self.PRIORITY_HIGH
+            and days is not None
+            and self.get_remaining() > 0
+            and days <= 14
+        )
+
+
+class SavingGoalContribution(models.Model):
+    SOURCE_MANUAL = "manual"
+    SOURCE_AUTO = "auto"
+    SOURCE_CHOICES = [
+        (SOURCE_MANUAL, "Manual"),
+        (SOURCE_AUTO, "Automático"),
+    ]
+
+    goal = models.ForeignKey(
+        SavingGoal,
+        on_delete=models.CASCADE,
+        related_name="contributions",
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    source = models.CharField(max_length=10, choices=SOURCE_CHOICES, default=SOURCE_MANUAL)
+    deducted_from_budget = models.BooleanField(default=False)
+    note = models.CharField(max_length=140, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["goal", "date", "source"],
+                condition=Q(source="auto"),
+                name="unique_auto_goal_contribution_date",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.goal.title}: {self.amount} ({self.source} - {self.date})"
+
+
+class UserProfile(models.Model):
+    CURRENCY_CLP = "CLP"
+    CURRENCY_USD = "USD"
+    CURRENCY_EUR = "EUR"
+
+    INCOME_FREQUENCY_MONTHLY = "monthly"
+    INCOME_FREQUENCY_BIWEEKLY = "biweekly"
+    INCOME_FREQUENCY_CHOICES = [
+        (INCOME_FREQUENCY_MONTHLY, "Mensual"),
+        (INCOME_FREQUENCY_BIWEEKLY, "Quincenal"),
+    ]
+
+    CURRENCY_CHOICES = [
+        (CURRENCY_CLP, "CLP — Peso chileno ($)"),
+        (CURRENCY_USD, "USD — Dólar estadounidense (US$)"),
+        (CURRENCY_EUR, "EUR — Euro (€)"),
+    ]
+
+    CURRENCY_META = {
+        CURRENCY_CLP: {
+            "code": "CLP",
+            "symbol": "$",
+            "decimals": 0,
+            "step": "1",
+            "locale": "es-CL",
+            "label": "Peso chileno",
+        },
+        CURRENCY_USD: {
+            "code": "USD",
+            "symbol": "US$",
+            "decimals": 2,
+            "step": "0.01",
+            "locale": "en-US",
+            "label": "Dólar estadounidense",
+        },
+        CURRENCY_EUR: {
+            "code": "EUR",
+            "symbol": "€",
+            "decimals": 2,
+            "step": "0.01",
+            "locale": "es-ES",
+            "label": "Euro",
+        },
+    }
+
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="profile",
+    )
+    currency = models.CharField(
+        max_length=3,
+        choices=CURRENCY_CHOICES,
+        default=CURRENCY_CLP,
+        help_text="Moneda preferida para mostrar y registrar montos",
+    )
+    age = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Edad opcional",
+    )
+    monthly_income = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        help_text="Ingreso mensual estimado opcional",
+    )
+    payday = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Día habitual de pago (1-31)",
+    )
+    payday_second = models.PositiveSmallIntegerField(
+        null=True,
+        blank=True,
+        help_text="Segundo día de pago si la frecuencia es quincenal (1-31)",
+    )
+    income_frequency = models.CharField(
+        max_length=10,
+        choices=INCOME_FREQUENCY_CHOICES,
+        default=INCOME_FREQUENCY_MONTHLY,
+        help_text="Frecuencia de pago del sueldo",
+    )
+    auto_income = models.BooleanField(
+        default=False,
+        help_text="Abonar automáticamente el sueldo al presupuesto mensual en el día de pago",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"Perfil de {self.user.username} ({self.currency})"
+
+    @classmethod
+    def get_currency_meta(cls, code):
+        return cls.CURRENCY_META.get(code, cls.CURRENCY_META[cls.CURRENCY_CLP])
+
+    @property
+    def currency_meta(self):
+        return self.get_currency_meta(self.currency)
+
+
+class IncomeCreditLog(models.Model):
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name="income_credits",
+    )
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateField()
+    note = models.CharField(max_length=140, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["user", "date"],
+                name="unique_auto_income_credit_date",
+            ),
+        ]
+
+    def __str__(self):
+        return f"{self.user.username}: +{self.amount} ({self.date})"

@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize %}
+{% load currency_tags %}
 
 {% block titulo %}Gráficos - ExpenseFlow{% endblock titulo %}
 
@@ -24,7 +24,7 @@
       </div>
       <div class="ef-kpi-body">
         <p class="ef-kpi-label ef-kpi-label-mobile">Gastos totales</p>
-        <div class="ef-kpi-value">${{ total_expenses|floatformat:0|intcomma }}</div>
+        <div class="ef-kpi-value">{{ total_expenses|money:user_currency }}</div>
       </div>
     </article>
 
@@ -35,7 +35,7 @@
       </div>
       <div class="ef-kpi-body">
         <p class="ef-kpi-label ef-kpi-label-mobile">Este mes</p>
-        <div class="ef-kpi-value">${{ total_this_month|floatformat:0|intcomma }}</div>
+        <div class="ef-kpi-value">{{ total_this_month|money:user_currency }}</div>
       </div>
     </article>
 
@@ -91,7 +91,7 @@
             <i class="mdi mdi-chart-bar" aria-hidden="true"></i>
             Evolución mensual
           </h2>
-          <p class="ef-card-subtitle">Últimos 12 meses en CLP</p>
+          <p class="ef-card-subtitle">Últimos 12 meses en {{ user_currency.code }}</p>
         </div>
       </div>
 
@@ -125,19 +125,25 @@
   let categoryChartInstance = null;
   let monthlyChartInstance = null;
 
+  const curCode = document.body.dataset.currencyCode || 'CLP';
+  const curDecimals = Number(document.body.dataset.currencyDecimals || '0');
+  const curLocale = document.body.dataset.currencyLocale || 'es-CL';
+  const curSymbol = document.body.dataset.currencySymbol || '$';
+
   function formatCLP(value) {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat(curLocale, {
       style: 'currency',
-      currency: 'CLP',
-      maximumFractionDigits: 0,
+      currency: curCode,
+      minimumFractionDigits: curDecimals,
+      maximumFractionDigits: curDecimals,
     }).format(Number(value) || 0);
   }
 
   function formatCompactCLP(value) {
     const n = Number(value) || 0;
-    if (n >= 1000000) return '$' + (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (n >= 1000) return '$' + Math.round(n / 1000) + 'k';
-    return '$' + Math.round(n);
+    if (n >= 1000000) return curSymbol + (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 1000) return curSymbol + Math.round(n / 1000) + 'k';
+    return curSymbol + (curDecimals === 0 ? Math.round(n) : n.toFixed(curDecimals));
   }
 
   function cssVar(name, fallback) {

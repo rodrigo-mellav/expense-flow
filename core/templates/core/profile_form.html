@@ -1,0 +1,243 @@
+{% extends 'core/base.html' %}
+{% load currency_tags %}
+
+{% block titulo %}Mi perfil - ExpenseFlow{% endblock titulo %}
+
+{% block contenido %}
+<div class="ef-narrow ef-stack" style="max-width: 720px;">
+  <header class="ef-page-header mb-0">
+    <div class="ef-page-header-text">
+      <a href="{% url 'dashboard' %}" class="ef-link-muted mb-1">
+        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+        <span>Volver al panel</span>
+      </a>
+      <h1 class="ef-page-title">Mi perfil</h1>
+      <p class="ef-page-subtitle">Personaliza tus datos, tu moneda, presupuesto y sueldo automático.</p>
+    </div>
+  </header>
+
+  <article class="ef-card ef-card-pad">
+    <form method="post" novalidate>
+      {% csrf_token %}
+
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger mb-3" role="alert">
+        <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
+        <span>{{ form.non_field_errors|striptags }}</span>
+      </div>
+      {% endif %}
+
+      <!-- Personal Info -->
+      <div class="ef-card-head mb-3">
+        <h2 class="ef-card-title">
+          <i class="mdi mdi-account-outline" aria-hidden="true"></i>
+          Datos personales
+        </h2>
+      </div>
+
+      <div class="ef-grid ef-grid-2" style="gap: 0.9rem;">
+        <div class="form-group mb-0">
+          <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
+          {{ form.first_name }}
+          {% if form.first_name.errors %}
+          <small class="text-danger d-block mt-1">{{ form.first_name.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
+          {{ form.last_name }}
+          {% if form.last_name.errors %}
+          <small class="text-danger d-block mt-1">{{ form.last_name.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+          {{ form.email }}
+          {% if form.email.errors %}
+          <small class="text-danger d-block mt-1">{{ form.email.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ form.age.id_for_label }}">{{ form.age.label }}</label>
+          {{ form.age }}
+          {% if form.age.errors %}
+          <small class="text-danger d-block mt-1">{{ form.age.errors|striptags }}</small>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="ef-dropdown-divider" style="margin: 1.35rem 0;"></div>
+
+      <!-- Currency & Budget -->
+      <div class="ef-card-head mb-3">
+        <h2 class="ef-card-title">
+          <i class="mdi mdi-cash-multiple" aria-hidden="true"></i>
+          Moneda y presupuesto
+        </h2>
+        <span class="ef-pill ef-pill-accent" id="profileCurrencyBadge">{{ user_currency.code }} · {{ user_currency.symbol }}</span>
+      </div>
+
+      <div class="ef-grid ef-grid-2" style="gap: 0.9rem;">
+        <div class="form-group mb-0">
+          <label for="{{ form.currency.id_for_label }}">{{ form.currency.label }}</label>
+          {{ form.currency }}
+          <small class="text-muted d-block mt-1" id="currencyFormatHint">
+            {% if user_currency.decimals == 0 %}
+            Sin decimales (ej: {{ 550000|money:user_currency }}).
+            {% else %}
+            Con 2 decimales (ej: {{ 125.50|money:user_currency }}).
+            {% endif %}
+          </small>
+          {% if form.currency.errors %}
+          <small class="text-danger d-block mt-1">{{ form.currency.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ form.monthly_budget.id_for_label }}">{{ form.monthly_budget.label }}</label>
+          <div class="ef-amount-input-wrap">
+            <span class="ef-amount-prefix" data-currency-symbol aria-hidden="true">{{ user_currency.symbol }}</span>
+            {{ form.monthly_budget }}
+          </div>
+          {% if form.monthly_budget.errors %}
+          <small class="text-danger d-block mt-1">{{ form.monthly_budget.errors|striptags }}</small>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="ef-dropdown-divider" style="margin: 1.35rem 0;"></div>
+
+      <!-- Automated Salary Credits -->
+      <div class="ef-recurrence-box ef-recurrence-compact {% if form.auto_income.value %}is-enabled{% endif %}" id="autoIncomeBox">
+        <label class="ef-switch-row" for="{{ form.auto_income.id_for_label }}">
+          <span class="ef-switch-title">
+            <i class="mdi mdi-autorenew" style="color: var(--accent-soft);" aria-hidden="true"></i>
+            <span>{{ form.auto_income.label }}</span>
+          </span>
+          <span class="ef-switch">
+            {{ form.auto_income }}
+            <span class="ef-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div class="ef-recurrence-fields" id="autoIncomeFields">
+          <div>
+            <label for="{{ form.monthly_income.id_for_label }}">{{ form.monthly_income.label }}</label>
+            <div class="ef-amount-input-wrap">
+              <span class="ef-amount-prefix" data-currency-symbol aria-hidden="true">{{ user_currency.symbol }}</span>
+              {{ form.monthly_income }}
+            </div>
+            {% if form.monthly_income.errors %}
+            <small class="text-danger d-block mt-1">{{ form.monthly_income.errors|striptags }}</small>
+            {% endif %}
+          </div>
+
+          <div>
+            <label for="{{ form.income_frequency.id_for_label }}">{{ form.income_frequency.label }}</label>
+            {{ form.income_frequency }}
+            {% if form.income_frequency.errors %}
+            <small class="text-danger d-block mt-1">{{ form.income_frequency.errors|striptags }}</small>
+            {% endif %}
+          </div>
+
+          <div>
+            <label for="{{ form.payday.id_for_label }}">{{ form.payday.label }}</label>
+            {{ form.payday }}
+            {% if form.payday.errors %}
+            <small class="text-danger d-block mt-1">{{ form.payday.errors|striptags }}</small>
+            {% endif %}
+          </div>
+
+          <div id="secondPaydayWrap" class="{% if form.income_frequency.value != 'biweekly' %}d-none{% endif %}">
+            <label for="{{ form.payday_second.id_for_label }}">{{ form.payday_second.label }}</label>
+            {{ form.payday_second }}
+            {% if form.payday_second.errors %}
+            <small class="text-danger d-block mt-1">{{ form.payday_second.errors|striptags }}</small>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if recent_income_credits %}
+      <div class="mt-3" style="font-size:0.8rem;">
+        <div class="text-muted mb-1" style="font-weight:600;text-transform:uppercase;letter-spacing:0.05em;font-size:0.7rem;">Últimos abonos de sueldo</div>
+        <div class="d-flex flex-column gap-1">
+          {% for credit in recent_income_credits %}
+          <div class="d-flex align-items-center justify-content-between gap-2" style="color:var(--text-secondary);">
+            <span>{{ credit.date|date:"d/m/Y" }} · {{ credit.note }}</span>
+            <strong class="tabular-nums" style="color:var(--success);">+{{ credit.amount|money:user_currency }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <div class="ef-form-actions">
+        <a href="{% url 'dashboard' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
+        <button type="submit" class="ef-btn ef-btn-primary">
+          <i class="mdi mdi-check" aria-hidden="true"></i>
+          <span>Guardar cambios</span>
+        </button>
+      </div>
+    </form>
+  </article>
+</div>
+{% endblock contenido %}
+
+{% block script %}
+{{ currency_meta_map|json_script:"currency-meta-data" }}
+<script>
+(function () {
+  'use strict';
+  const CURRENCY_META = JSON.parse(document.getElementById('currency-meta-data').textContent);
+  const select = document.getElementById('{{ form.currency.id_for_label }}');
+  const badge = document.getElementById('profileCurrencyBadge');
+  const hint = document.getElementById('currencyFormatHint');
+  const prefixes = document.querySelectorAll('[data-currency-symbol]');
+  const budgetInput = document.getElementById('{{ form.monthly_budget.id_for_label }}');
+  const incomeInput = document.getElementById('{{ form.monthly_income.id_for_label }}');
+
+  const autoIncomeToggle = document.getElementById('{{ form.auto_income.id_for_label }}');
+  const autoIncomeBox = document.getElementById('autoIncomeBox');
+  const freqSelect = document.getElementById('{{ form.income_frequency.id_for_label }}');
+  const secondPaydayWrap = document.getElementById('secondPaydayWrap');
+
+  function updateCurrencyUI() {
+    const meta = CURRENCY_META[select.value] || CURRENCY_META.CLP;
+    if (badge) badge.textContent = meta.code + ' · ' + meta.symbol;
+    prefixes.forEach(function (el) { el.textContent = meta.symbol; });
+    if (budgetInput) budgetInput.setAttribute('step', meta.step);
+    if (incomeInput) incomeInput.setAttribute('step', meta.step);
+    if (hint) {
+      if (meta.decimals === 0) {
+        hint.textContent = 'Sin decimales (ej: ' + meta.symbol + '550.000).';
+      } else if (meta.code === 'EUR') {
+        hint.textContent = 'Con 2 decimales (ej: ' + meta.symbol + '125,50).';
+      } else {
+        hint.textContent = 'Con 2 decimales (ej: ' + meta.symbol + '125.50).';
+      }
+    }
+  }
+
+  function updatePaydayVisibility() {
+    if (!freqSelect || !secondPaydayWrap) return;
+    secondPaydayWrap.classList.toggle('d-none', freqSelect.value !== 'biweekly');
+  }
+
+  function updateAutoIncomeBox() {
+    if (!autoIncomeToggle || !autoIncomeBox) return;
+    autoIncomeBox.classList.toggle('is-enabled', autoIncomeToggle.checked);
+  }
+
+  if (select) select.addEventListener('change', updateCurrencyUI);
+  if (freqSelect) freqSelect.addEventListener('change', updatePaydayVisibility);
+  if (autoIncomeToggle) autoIncomeToggle.addEventListener('change', updateAutoIncomeBox);
+
+  updatePaydayVisibility();
+  updateAutoIncomeBox();
+})();
+</script>
+{% endblock script %}

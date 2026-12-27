@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize category_tags %}
+{% load category_tags currency_tags %}
 
 {% block titulo %}Detalle del gasto - ExpenseFlow{% endblock titulo %}
 
@@ -36,7 +36,7 @@
       </div>
     </div>
 
-    <div class="ef-detail-amount mb-3">${{ expense.amount|floatformat:0|intcomma }}</div>
+    <div class="ef-detail-amount mb-3">{{ expense.amount|money:user_currency }}</div>
 
     <div class="ef-detail-grid">
       <div class="ef-detail-box">

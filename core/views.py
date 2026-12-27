@@ -6,14 +6,23 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login
 from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
-from django.db.models import Sum, Q
+from django.db.models import Case, IntegerField, Q, Sum, Value, When
 from django.http import JsonResponse, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import CustomUserCreationForm, ExpenseForm, BudgetForm, SavingGoalForm, ExpenseReportFilterForm
-from .models import Expense, Budget, SavingGoal, RecurrenceAction
+from .forms import (
+    CustomUserCreationForm,
+    ExpenseForm,
+    BudgetForm,
+    SavingGoalForm,
+    SavingGoalContributionForm,
+    ExpenseReportFilterForm,
+    ProfileForm,
+)
+from .models import Expense, Budget, SavingGoal, RecurrenceAction, UserProfile, IncomeCreditLog
+from .services.automation import apply_manual_contribution, sync_financial_automations
 from .services.categorizer import suggest_category as categorize_expense
 from .services import advance_recurring_expenses, ensure_recurring_defaults, build_report_filename, filter_expenses_for_report
 from .services.calendar import build_month_calendar
@@ -26,6 +35,25 @@ def _get_user_budget(user):
     return Budget.objects.filter(user=user).first()
 
 
+def _get_user_currency_meta(user):
+    """Helper function to get user's currency metadata dictionary."""
+    profile = UserProfile.objects.filter(user=user).only("currency").first()
+    code = profile.currency if profile else UserProfile.CURRENCY_CLP
+    return UserProfile.get_currency_meta(code)
+
+
+def _ordered_saving_goals(user):
+    """Order saving goals by pinned state, then priority (Alta > Media > Baja), then newest."""
+    return SavingGoal.objects.filter(user=user).annotate(
+        _priority_rank=Case(
+            When(priority=SavingGoal.PRIORITY_HIGH, then=Value(1)),
+            When(priority=SavingGoal.PRIORITY_MEDIUM, then=Value(2)),
+            default=Value(3),
+            output_field=IntegerField(),
+        )
+    ).order_by("-is_pinned", "_priority_rank", "-created_at")
+
+
 def _sync_recurring_expenses(user):
     return advance_recurring_expenses(user)
 
@@ -33,6 +61,7 @@ def _sync_recurring_expenses(user):
 @login_required
 def index(request):
     _sync_recurring_expenses(request.user)
+    sync_financial_automations(request.user)
     expenses = Expense.objects.active().filter(user=request.user)
     month_start = timezone.localdate().replace(day=1)
     today = timezone.localdate()
@@ -51,8 +80,8 @@ def index(request):
         remaining_budget = monthly_budget - total_this_month
         budget_percentage = min(int((total_this_month / monthly_budget * 100)), 100) if monthly_budget > 0 else 0
 
-    # Get saving goals for user
-    saving_goals = SavingGoal.objects.filter(user=request.user)
+    # Get saving goals for user (pinned first, then priority Alta > Media > Baja)
+    saving_goals = _ordered_saving_goals(request.user)
     upcoming_fixed_expenses = expenses.filter(date__gte=today).order_by("date")[:5]
     upcoming_recurring_templates = expenses.filter(
         is_recurring=True,
@@ -174,13 +203,14 @@ def expense_detail(request, expense_id):
 @login_required
 def expense_create(request):
     """Create a new expense."""
+    currency_meta = _get_user_currency_meta(request.user)
     if request.method == "POST":
         form_data = request.POST.copy()
         if not form_data.get("date"):
             form_data["date"] = timezone.localdate().isoformat()
-        form = ExpenseForm(form_data)
+        form = ExpenseForm(form_data, currency_meta=currency_meta)
     else:
-        form = ExpenseForm(initial={"date": timezone.localdate()})
+        form = ExpenseForm(initial={"date": timezone.localdate()}, currency_meta=currency_meta)
     budget = _get_user_budget(request.user)
     
     if request.method == "POST" and form.is_valid():
@@ -206,7 +236,8 @@ def expense_create(request):
 def expense_update(request, expense_id):
     """Update an existing expense."""
     expense = get_object_or_404(Expense.objects.active(), id=expense_id, user=request.user)
-    form = ExpenseForm(request.POST or None, instance=expense)
+    currency_meta = _get_user_currency_meta(request.user)
+    form = ExpenseForm(request.POST or None, instance=expense, currency_meta=currency_meta)
     budget = _get_user_budget(request.user)
     
     if request.method == "POST" and form.is_valid():
@@ -441,8 +472,9 @@ def api_expenses_by_month(request):
 def budget_edit(request):
     """View to edit user's monthly budget"""
     budget, created = Budget.objects.get_or_create(user=request.user)
+    currency_meta = _get_user_currency_meta(request.user)
     
-    form = BudgetForm(request.POST or None, instance=budget)
+    form = BudgetForm(request.POST or None, instance=budget, currency_meta=currency_meta)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Presupuesto actualizado correctamente.")
@@ -451,18 +483,150 @@ def budget_edit(request):
     return render(request, "core/budget_form.html", {"form": form, "budget": budget})
 
 
+# Profile views
+@login_required
+def profile_edit(request):
+    """View to edit the authenticated user's profile, currency, and automated salary preferences."""
+    sync_financial_automations(request.user)
+    profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    budget, _ = Budget.objects.get_or_create(user=request.user)
+    currency_meta = profile.currency_meta
+
+    initial = {
+        "first_name": request.user.first_name,
+        "last_name": request.user.last_name,
+        "email": request.user.email,
+        "age": profile.age,
+        "currency": profile.currency,
+        "monthly_budget": budget.monthly_budget,
+        "monthly_income": profile.monthly_income,
+        "income_frequency": profile.income_frequency,
+        "payday": profile.payday,
+        "payday_second": profile.payday_second,
+        "auto_income": profile.auto_income,
+    }
+
+    if request.method == "POST":
+        form = ProfileForm(request.POST, currency_meta=currency_meta)
+        if form.is_valid():
+            cleaned = form.cleaned_data
+            request.user.first_name = cleaned["first_name"]
+            request.user.last_name = cleaned["last_name"]
+            request.user.email = cleaned["email"]
+            request.user.save(update_fields=["first_name", "last_name", "email"])
+
+            profile.currency = cleaned["currency"]
+            profile.age = cleaned["age"]
+            profile.monthly_income = cleaned["monthly_income"]
+            profile.income_frequency = cleaned["income_frequency"]
+            profile.payday = cleaned["payday"]
+            profile.payday_second = cleaned["payday_second"] if cleaned["income_frequency"] == UserProfile.INCOME_FREQUENCY_BIWEEKLY else None
+            profile.auto_income = bool(cleaned["auto_income"])
+            profile.save(update_fields=[
+                "currency",
+                "age",
+                "monthly_income",
+                "income_frequency",
+                "payday",
+                "payday_second",
+                "auto_income",
+                "updated_at",
+            ])
+
+            if cleaned["monthly_budget"] is not None:
+                budget.monthly_budget = cleaned["monthly_budget"]
+                budget.save(update_fields=["monthly_budget", "updated_at"])
+
+            # Run sync immediately in case today matches the newly configured payday
+            sync_financial_automations(request.user)
+            messages.success(request, "Perfil, moneda y preferencias de sueldo actualizados correctamente.")
+            return redirect("profile_edit")
+    else:
+        form = ProfileForm(initial=initial, currency_meta=currency_meta)
+
+    recent_income_credits = IncomeCreditLog.objects.filter(user=request.user)[:3]
+
+    return render(
+        request,
+        "core/profile_form.html",
+        {
+            "form": form,
+            "profile": profile,
+            "budget": budget,
+            "recent_income_credits": recent_income_credits,
+            "currency_meta_map": UserProfile.CURRENCY_META,
+        },
+    )
+
+
 # Saving Goals views
 @login_required
 def saving_goals_list(request):
     """View to list all saving goals for the user"""
-    goals = SavingGoal.objects.filter(user=request.user)
-    return render(request, "core/saving_goals/goals_list.html", {"goals": goals})
+    sync_financial_automations(request.user)
+    currency_meta = _get_user_currency_meta(request.user)
+    goals = list(_ordered_saving_goals(request.user).prefetch_related("contributions"))
+    goal_items = [
+        {
+            "goal": goal,
+            "edit_form": SavingGoalForm(instance=goal, currency_meta=currency_meta, prefix=f"goal_{goal.pk}"),
+        }
+        for goal in goals
+    ]
+    contribution_form = SavingGoalContributionForm(currency_meta=currency_meta)
+    return render(
+        request,
+        "core/saving_goals/goals_list.html",
+        {
+            "goals": goals,
+            "goal_items": goal_items,
+            "contribution_form": contribution_form,
+        },
+    )
+
+
+@login_required
+@require_POST
+def saving_goal_contribute(request, pk):
+    """Apply a manual money contribution to a saving goal owned by the authenticated user."""
+    goal = get_object_or_404(SavingGoal, pk=pk, user=request.user)
+    currency_meta = _get_user_currency_meta(request.user)
+    form = SavingGoalContributionForm(request.POST, currency_meta=currency_meta)
+    if form.is_valid():
+        cleaned = form.cleaned_data
+        try:
+            apply_manual_contribution(
+                goal,
+                amount=cleaned["amount"],
+                note=cleaned.get("note", ""),
+                deduct_from_budget=cleaned.get("deduct_from_budget", True),
+            )
+            messages.success(request, f"Abono registrado en «{goal.title}».")
+        except ValueError as error:
+            messages.error(request, str(error))
+    else:
+        first_error = next(iter(form.errors.values()))[0]
+        messages.error(request, f"No se pudo registrar el abono: {first_error}")
+    return redirect("saving_goals_list")
+
+
+@login_required
+@require_POST
+def saving_goal_toggle_pin(request, pk):
+    """Toggle pinned priority state for a saving goal owned by the authenticated user."""
+    goal = get_object_or_404(SavingGoal, pk=pk, user=request.user)
+    goal.is_pinned = not goal.is_pinned
+    goal.save(update_fields=["is_pinned", "updated_at"])
+    next_view = request.POST.get("next")
+    target = "dashboard" if next_view == "dashboard" else "saving_goals_list"
+    return redirect(target)
 
 
 @login_required
 def saving_goal_create(request):
     """View to create a new saving goal"""
-    form = SavingGoalForm(request.POST or None)
+    currency_meta = _get_user_currency_meta(request.user)
+    form = SavingGoalForm(request.POST or None, currency_meta=currency_meta)
     if request.method == "POST" and form.is_valid():
         goal = form.save(commit=False)
         goal.user = request.user
@@ -475,13 +639,17 @@ def saving_goal_create(request):
 
 @login_required
 def saving_goal_edit(request, pk):
-    """View to edit a saving goal"""
+    """View to edit a saving goal (supports both standalone page and modal submissions)."""
     goal = get_object_or_404(SavingGoal, pk=pk, user=request.user)
-    form = SavingGoalForm(request.POST or None, instance=goal)
+    currency_meta = _get_user_currency_meta(request.user)
+    prefix = request.POST.get("form_prefix") or None
+    form = SavingGoalForm(request.POST or None, instance=goal, currency_meta=currency_meta, prefix=prefix)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, "Meta de ahorro actualizada correctamente.")
-        return redirect("dashboard")
+        next_view = request.POST.get("next")
+        target = "saving_goals_list" if next_view == "saving_goals_list" else "dashboard"
+        return redirect(target)
     
     return render(request, "core/saving_goals/goal_form.html", {"form": form, "page_title": "Editar Meta de Ahorro", "goal": goal})
 

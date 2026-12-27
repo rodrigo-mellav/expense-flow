@@ -21,7 +21,7 @@
       <div class="form-group mb-0">
         <label for="{{ form.monthly_budget.id_for_label }}">{{ form.monthly_budget.label }}</label>
         <div class="ef-amount-input-wrap">
-          <span class="ef-amount-prefix" aria-hidden="true">$</span>
+          <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
           {{ form.monthly_budget }}
         </div>
         {% if form.monthly_budget.errors %}

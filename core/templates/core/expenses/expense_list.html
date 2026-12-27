@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize %}
+{% load currency_tags %}
 
 {% block titulo %}Gastos - ExpenseFlow{% endblock titulo %}
 
@@ -145,7 +145,7 @@
         </div>
 
         <div class="ef-row-right">
-          <span class="ef-amount">${{ expense.amount|floatformat:0|intcomma }}</span>
+          <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
 
           <!-- Accessible Actions Menu (works on both desktop & touch/mobile) -->
           <div class="ef-menu-wrap">

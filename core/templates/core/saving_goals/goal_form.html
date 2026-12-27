@@ -6,7 +6,7 @@
 <div class="ef-narrow ef-stack">
   <header class="ef-page-header mb-0">
     <div class="ef-page-header-text">
-      <a href="{% url 'saving_goals_list' %}" class="ef-link-muted mb-2">
+      <a href="{% url 'saving_goals_list' %}" class="ef-link-muted mb-1">
         <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
         <span>Volver a metas</span>
       </a>
@@ -17,20 +17,125 @@
   <article class="ef-card ef-card-pad">
     <form method="post" novalidate>
       {% csrf_token %}
-      {% for field in form %}
+
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger mb-3" role="alert">{{ form.non_field_errors|striptags }}</div>
+      {% endif %}
+
       <div class="form-group">
-        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
-        {{ field }}
-        {% if field.errors %}
-        <small class="text-danger d-block mt-1">{{ field.errors|striptags }}</small>
-        {% endif %}
+        <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+        {{ form.title }}
+        {% if form.title.errors %}<small class="text-danger d-block mt-1">{{ form.title.errors|striptags }}</small>{% endif %}
       </div>
-      {% endfor %}
-      <div class="ef-form-actions">
-        <a href="{% url 'dashboard' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
-        <button class="ef-btn ef-btn-primary" type="submit">Guardar meta</button>
+
+      <div class="ef-grid ef-grid-2" style="gap: 0.85rem;">
+        <div class="form-group mb-0">
+          <label for="{{ form.target_amount.id_for_label }}">{{ form.target_amount.label }}</label>
+          <div class="ef-amount-input-wrap">
+            <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+            {{ form.target_amount }}
+          </div>
+          {% if form.target_amount.errors %}<small class="text-danger d-block mt-1">{{ form.target_amount.errors|striptags }}</small>{% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ form.saved_amount.id_for_label }}">{{ form.saved_amount.label }}</label>
+          <div class="ef-amount-input-wrap">
+            <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+            {{ form.saved_amount }}
+          </div>
+          {% if form.saved_amount.errors %}<small class="text-danger d-block mt-1">{{ form.saved_amount.errors|striptags }}</small>{% endif %}
+        </div>
+      </div>
+
+      <div class="ef-grid ef-grid-2 mt-3" style="gap: 0.85rem;">
+        <div class="form-group mb-0">
+          <label for="{{ form.deadline.id_for_label }}">{{ form.deadline.label }}</label>
+          {{ form.deadline }}
+          {% if form.deadline.errors %}<small class="text-danger d-block mt-1">{{ form.deadline.errors|striptags }}</small>{% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label>{{ form.priority.label }}</label>
+          <div class="ef-segmented" role="radiogroup" aria-label="Prioridad de la meta">
+            {% for radio in form.priority %}
+            <label class="ef-segment-option">
+              {{ radio.tag }}
+              <span class="ef-segment-label" data-priority="{{ radio.data.value }}">{{ radio.choice_label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          {% if form.priority.errors %}<small class="text-danger d-block mt-1">{{ form.priority.errors|striptags }}</small>{% endif %}
+        </div>
+      </div>
+
+      <!-- Automated Monthly Contribution -->
+      <div class="ef-recurrence-box ef-recurrence-compact mt-3 {% if form.auto_contribute.value %}is-enabled{% endif %}" id="autoContributeBox">
+        <label class="ef-switch-row" for="{{ form.auto_contribute.id_for_label }}">
+          <span class="ef-switch-title">
+            <i class="mdi mdi-autorenew" style="color: var(--accent-soft);" aria-hidden="true"></i>
+            <span>{{ form.auto_contribute.label }}</span>
+          </span>
+          <span class="ef-switch">
+            {{ form.auto_contribute }}
+            <span class="ef-switch-track" aria-hidden="true"></span>
+          </span>
+        </label>
+
+        <div id="autoContributeFields" class="ef-recurrence-fields {% if not form.auto_contribute.value %}d-none{% endif %}">
+          <div>
+            <label for="{{ form.auto_amount.id_for_label }}">{{ form.auto_amount.label }}</label>
+            <div class="ef-amount-input-wrap">
+              <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+              {{ form.auto_amount }}
+            </div>
+            {% if form.auto_amount.errors %}<small class="text-danger d-block mt-1">{{ form.auto_amount.errors|striptags }}</small>{% endif %}
+          </div>
+
+          <div>
+            <label for="{{ form.auto_day.id_for_label }}">{{ form.auto_day.label }}</label>
+            {{ form.auto_day }}
+            {% if form.auto_day.errors %}<small class="text-danger d-block mt-1">{{ form.auto_day.errors|striptags }}</small>{% endif %}
+          </div>
+
+          <label class="ef-check-row" style="grid-column:1 / -1;">
+            {{ form.deduct_from_budget }}
+            <span>{{ form.deduct_from_budget.label }}</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="ef-form-actions" style="justify-content: {% if goal %}space-between{% else %}flex-end{% endif %}; flex-wrap: wrap;">
+        {% if goal %}
+        <a href="{% url 'saving_goal_delete' goal.pk %}" class="ef-btn ef-btn-danger-ghost ef-btn-sm">
+          <i class="mdi mdi-trash-can-outline" aria-hidden="true"></i>
+          <span>Eliminar meta</span>
+        </a>
+        {% endif %}
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <a href="{% url 'saving_goals_list' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
+          <button class="ef-btn ef-btn-primary" type="submit">Guardar meta</button>
+        </div>
       </div>
     </form>
   </article>
 </div>
 {% endblock contenido %}
+
+{% block script %}
+<script>
+(function () {
+  'use strict';
+  const toggle = document.getElementById('{{ form.auto_contribute.id_for_label }}');
+  const fields = document.getElementById('autoContributeFields');
+  const box = document.getElementById('autoContributeBox');
+  if (!toggle || !fields) return;
+  function sync() {
+    fields.classList.toggle('d-none', !toggle.checked);
+    if (box) box.classList.toggle('is-enabled', toggle.checked);
+  }
+  toggle.addEventListener('change', sync);
+  sync();
+})();
+</script>
+{% endblock script %}

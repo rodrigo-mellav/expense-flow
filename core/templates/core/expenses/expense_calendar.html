@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize %}
+{% load currency_tags %}
 
 {% block titulo %}Calendario - ExpenseFlow{% endblock titulo %}
 
@@ -73,7 +73,7 @@
           data-cal-day="{{ day.date|date:'Y-m-d' }}"
           data-cal-label="{{ day.date|date:'d/m/Y' }}"
           data-cal-total="{{ day.expense_total|floatformat:0 }}"
-          aria-label="{{ day.date|date:'d/m/Y' }}: ${{ day.expense_total|floatformat:0|intcomma }}, {{ day.expenses|length }} gasto(s)"
+          aria-label="{{ day.date|date:'d/m/Y' }}: {{ day.expense_total|money:user_currency }}, {{ day.expenses|length }} gasto(s)"
         >
           <div class="ef-cal-day-top">
             <span class="ef-cal-day-num">{{ day.date.day }}</span>
@@ -87,7 +87,7 @@
               <span class="ef-cal-dot" data-cat="{{ exp.category }}"></span>
               {% endfor %}
             </div>
-            <span class="calendar-day-amount" data-format-compact="{{ day.expense_total|floatformat:0 }}">${{ day.expense_total|floatformat:0|intcomma }}</span>
+            <span class="calendar-day-amount" data-format-compact="{{ day.expense_total|floatformat:2 }}">{{ day.expense_total|money:user_currency }}</span>
           </div>
         </button>
         {% else %}
@@ -134,7 +134,7 @@
                 <div class="ef-row-meta">{{ expense.get_category_display }}{% if expense.is_recurring_expense %} · {{ expense.recurrence_frequency_label|default:"Recurrente" }}{% endif %}</div>
               </div>
               <div class="ef-row-right">
-                <span class="ef-amount">${{ expense.amount|floatformat:0|intcomma }}</span>
+                <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
               </div>
             </a>
             {% endfor %}
@@ -177,7 +177,7 @@
               </div>
             </div>
             <div class="ef-row-right">
-              <span class="ef-amount is-accent">${{ day.expense_total|floatformat:0|intcomma }}</span>
+              <span class="ef-amount is-accent">{{ day.expense_total|money:user_currency }}</span>
             </div>
           </button>
           {% endif %}
@@ -200,18 +200,24 @@
 (function () {
   'use strict';
 
+  const curCode = document.body.dataset.currencyCode || 'CLP';
+  const curDecimals = Number(document.body.dataset.currencyDecimals || '0');
+  const curLocale = document.body.dataset.currencyLocale || 'es-CL';
+  const curSymbol = document.body.dataset.currencySymbol || '$';
+
   function formatCLP(value) {
-    return new Intl.NumberFormat('es-CL', {
+    return new Intl.NumberFormat(curLocale, {
       style: 'currency',
-      currency: 'CLP',
-      maximumFractionDigits: 0,
+      currency: curCode,
+      minimumFractionDigits: curDecimals,
+      maximumFractionDigits: curDecimals,
     }).format(Number(value) || 0);
   }
 
   function formatCompact(value) {
     const n = Number(value) || 0;
-    if (n >= 1000000) return '$' + (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
-    if (n >= 10000) return '$' + Math.round(n / 1000) + 'k';
+    if (n >= 1000000) return curSymbol + (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+    if (n >= 10000) return curSymbol + Math.round(n / 1000) + 'k';
     return formatCLP(n);
   }
 

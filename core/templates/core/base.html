@@ -21,10 +21,15 @@
     <link rel="stylesheet" href="{% static 'core/assets/vendors/css/vendor.bundle.base.css' %}">
     <link rel="stylesheet" href="{% static 'core/assets/css/style.css' %}">
     <link rel="shortcut icon" href="{% static 'core/assets/images/favicon.png' %}" />
-    <link rel="stylesheet" href="{% static 'core/assets/css/redesign.css' %}">
+    <link rel="stylesheet" href="{% static 'core/assets/css/redesign.css' %}?v=20261227f">
     {% block extra_css %}{% endblock extra_css %}
   </head>
-  <body>
+  <body
+    data-currency-code="{{ user_currency.code }}"
+    data-currency-symbol="{{ user_currency.symbol }}"
+    data-currency-decimals="{{ user_currency.decimals }}"
+    data-currency-locale="{{ user_currency.locale }}"
+  >
     <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
 
     <!-- Top Navigation -->
@@ -78,9 +83,9 @@
                 <small>Sesión iniciada</small>
                 <strong>{{ user.first_name|default:user.username }}</strong>
               </div>
-              <a href="{% url 'budget_edit' %}" class="ef-dropdown-item" role="menuitem">
-                <i class="mdi mdi-target" aria-hidden="true"></i>
-                <span>Presupuesto</span>
+              <a href="{% url 'profile_edit' %}" class="ef-dropdown-item" role="menuitem">
+                <i class="mdi mdi-account-outline" aria-hidden="true"></i>
+                <span>Mi perfil</span>
               </a>
               <a href="{% url 'saving_goals_list' %}" class="ef-dropdown-item" role="menuitem">
                 <i class="mdi mdi-coins" aria-hidden="true"></i>
@@ -160,7 +165,7 @@
     </nav>
 
     <script src="{% static 'core/assets/vendors/js/vendor.bundle.base.js' %}"></script>
-    <script src="{% static 'core/assets/js/expenseflow-ui.js' %}"></script>
+    <script src="{% static 'core/assets/js/expenseflow-ui.js' %}?v=20261227f"></script>
     {% block script %}{% endblock script %}
   </body>
 </html>

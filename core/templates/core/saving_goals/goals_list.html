@@ -1,5 +1,5 @@
 {% extends 'core/base.html' %}
-{% load humanize %}
+{% load currency_tags l10n %}
 
 {% block titulo %}Metas de ahorro - ExpenseFlow{% endblock titulo %}
 
@@ -9,7 +9,7 @@
     <div class="ef-page-header-text">
       <span class="ef-eyebrow">Ahorro</span>
       <h1 class="ef-page-title">Metas de ahorro</h1>
-      <p class="ef-page-subtitle">Sigue el avance de cada objetivo financiero.</p>
+      <p class="ef-page-subtitle">Fija tus metas prioritarias, haz abonos manuales o programa abonos mensuales automáticos.</p>
     </div>
     <div class="ef-page-actions">
       <a href="{% url 'saving_goal_create' %}" class="ef-btn ef-btn-primary ef-btn-sm">
@@ -19,44 +19,286 @@
     </div>
   </header>
 
-  {% if goals %}
-  <div class="ef-grid ef-grid-2">
-    {% for goal in goals %}
-    <article class="ef-card ef-card-pad">
+  {% if goal_items %}
+  <div class="ef-grid ef-grid-2 ef-grid-stretch">
+    {% for item in goal_items %}
+    {% with goal=item.goal form=item.edit_form %}
+    <article class="ef-card ef-card-pad {% if goal.is_pinned %}is-accent{% endif %}" style="display:flex;flex-direction:column;">
       <div class="ef-goal-top">
         <div class="ef-goal-name">
           <span class="ef-goal-emoji" style="width:42px;height:42px;font-size:1.25rem;" aria-hidden="true">{{ goal.emoji }}</span>
           <div style="min-width:0;">
-            <h2 class="ef-goal-title" style="font-size:1rem;">{{ goal.title }}</h2>
-            {% if goal.deadline %}
-            <small class="text-muted">Meta: {{ goal.deadline|date:"d/m/Y" }}</small>
-            {% endif %}
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <h2 class="ef-goal-title" style="font-size:1rem;margin:0;">{{ goal.title }}</h2>
+              {% if goal.priority == 'high' %}
+              <span class="ef-pill ef-pill-warning" style="padding:0.18rem 0.5rem;font-size:0.68rem;">Alta</span>
+              {% elif goal.priority == 'medium' %}
+              <span class="ef-pill ef-pill-accent" style="padding:0.18rem 0.5rem;font-size:0.68rem;">Media</span>
+              {% else %}
+              <span class="ef-pill ef-pill-neutral" style="padding:0.18rem 0.5rem;font-size:0.68rem;">Baja</span>
+              {% endif %}
+              {% if goal.is_pinned %}
+              <span class="ef-pill ef-pill-accent" style="padding:0.18rem 0.5rem;font-size:0.68rem;">
+                <i class="mdi mdi-pin" aria-hidden="true"></i>
+                Fijada
+              </span>
+              {% endif %}
+            </div>
+            <div class="d-flex align-items-center gap-2 flex-wrap mt-1">
+              {% if goal.deadline %}
+              <small class="text-muted">Meta: {{ goal.deadline|date:"d/m/Y" }}</small>
+              {% endif %}
+              {% if goal.is_deadline_urgent %}
+              <span class="ef-pill ef-pill-danger" style="padding:0.16rem 0.5rem;font-size:0.68rem;">
+                <i class="mdi mdi-alert-outline" aria-hidden="true"></i>
+                {% if goal.days_until_deadline < 0 %}Vencida{% elif goal.days_until_deadline == 0 %}Vence hoy{% else %}Vence en {{ goal.days_until_deadline }} d{% endif %}
+              </span>
+              {% endif %}
+              {% if goal.auto_contribute and goal.auto_amount %}
+              <span class="ef-pill ef-pill-accent tabular-nums">
+                <i class="mdi mdi-autorenew" aria-hidden="true"></i>
+                {{ goal.auto_amount|money:user_currency }} · día {{ goal.auto_day }}
+              </span>
+              {% endif %}
+            </div>
           </div>
         </div>
-        <div class="d-flex align-items-center gap-1">
-          <a href="{% url 'saving_goal_edit' goal.pk %}" class="ef-btn ef-btn-ghost ef-btn-icon" title="Editar" aria-label="Editar {{ goal.title }}">
+
+        <div class="ef-goal-actions">
+          <form method="post" action="{% url 'saving_goal_toggle_pin' goal.pk %}">
+            {% csrf_token %}
+            <button
+              type="submit"
+              class="ef-btn ef-btn-ghost ef-btn-icon ef-pin-btn {% if goal.is_pinned %}is-pinned{% endif %}"
+              title="{% if goal.is_pinned %}Desfijar meta{% else %}Fijar meta como prioritaria{% endif %}"
+              aria-label="{% if goal.is_pinned %}Desfijar {{ goal.title }}{% else %}Fijar {{ goal.title }}{% endif %}"
+              aria-pressed="{% if goal.is_pinned %}true{% else %}false{% endif %}"
+            >
+              <i class="mdi {% if goal.is_pinned %}mdi-pin{% else %}mdi-pin-outline{% endif %}" aria-hidden="true"></i>
+            </button>
+          </form>
+          <button
+            type="button"
+            class="ef-btn ef-btn-ghost ef-btn-icon"
+            title="Editar"
+            aria-label="Editar {{ goal.title }}"
+            data-ef-modal-open="edit-goal-modal-{{ goal.pk }}"
+          >
             <i class="mdi mdi-pencil-outline" aria-hidden="true"></i>
-          </a>
-          <a href="{% url 'saving_goal_delete' goal.pk %}" class="ef-btn ef-btn-danger-ghost ef-btn-icon" title="Eliminar" aria-label="Eliminar {{ goal.title }}">
-            <i class="mdi mdi-trash-can-outline" aria-hidden="true"></i>
-          </a>
+          </button>
         </div>
       </div>
 
       <div class="ef-budget-amount-row mt-2">
-        <span class="ef-budget-main tabular-nums" style="font-size:1.45rem;">${{ goal.saved_amount|floatformat:0|intcomma }}</span>
-        <span class="ef-budget-cap tabular-nums">de ${{ goal.target_amount|floatformat:0|intcomma }}</span>
+        <span class="ef-budget-main tabular-nums" style="font-size:1.45rem;">{{ goal.saved_amount|money:user_currency }}</span>
+        <span class="ef-budget-cap tabular-nums">de {{ goal.target_amount|money:user_currency }}</span>
       </div>
 
-      <div class="ef-progress" role="progressbar" aria-valuenow="{{ goal.get_percentage }}" aria-valuemin="0" aria-valuemax="100">
-        <div class="ef-progress-bar {% if goal.get_percentage >= 100 %}is-success{% endif %}" style="width: {{ goal.get_percentage }}%;"></div>
+      <div class="ef-progress" role="progressbar" aria-valuenow="{{ goal.get_percentage|unlocalize }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="ef-progress-bar {% if goal.get_percentage >= 100 %}is-success{% endif %}" style="width: {{ goal.get_percentage|unlocalize }}%;"></div>
       </div>
 
       <div class="ef-goal-nums">
-        <span>Falta: <strong>${{ goal.get_remaining|floatformat:0|intcomma }}</strong></span>
+        <span>Falta: <strong>{{ goal.get_remaining|money:user_currency }}</strong></span>
         <span class="ef-pill {% if goal.get_percentage >= 100 %}ef-pill-success{% else %}ef-pill-accent{% endif %}">{{ goal.get_percentage }}%</span>
       </div>
+
+      <!-- Manual Contribution Action -->
+      <div class="mt-3 pt-2" style="border-top: 1px solid var(--border-subtle);">
+        <button
+          type="button"
+          class="ef-btn ef-btn-soft ef-btn-sm"
+          style="width:100%;"
+          data-contribute-toggle="contribute-panel-{{ goal.pk }}"
+          aria-expanded="false"
+          aria-controls="contribute-panel-{{ goal.pk }}"
+        >
+          <i class="mdi mdi-plus" aria-hidden="true"></i>
+          <span>Abonar dinero</span>
+        </button>
+
+        <form
+          method="post"
+          action="{% url 'saving_goal_contribute' goal.pk %}"
+          id="contribute-panel-{{ goal.pk }}"
+          class="d-none mt-3"
+          style="padding:0.95rem 1rem;border-radius:var(--radius-md);background:var(--bg-subtle);border:1px solid var(--border);"
+        >
+          {% csrf_token %}
+          <div class="ef-grid ef-grid-2" style="gap:0.75rem;">
+            <div>
+              <label for="amount-{{ goal.pk }}">Monto ({{ user_currency.code }})</label>
+              <input
+                type="number"
+                name="amount"
+                id="amount-{{ goal.pk }}"
+                class="form-control tabular-nums"
+                step="{{ user_currency.step }}"
+                min="{{ user_currency.step }}"
+                placeholder="{% if user_currency.decimals == 0 %}25000{% else %}50.00{% endif %}"
+                required
+                style="min-height:40px;"
+              >
+            </div>
+            <div>
+              <label for="note-{{ goal.pk }}">Nota (opcional)</label>
+              <input
+                type="text"
+                name="note"
+                id="note-{{ goal.pk }}"
+                class="form-control"
+                maxlength="140"
+                placeholder="Ej: Ahorro extra"
+                style="min-height:40px;"
+              >
+            </div>
+          </div>
+
+          <label class="ef-check-row mt-3">
+            <input type="checkbox" name="deduct_from_budget" checked class="ef-checkbox">
+            <span>Descontar del presupuesto mensual</span>
+          </label>
+
+          <div class="d-flex justify-content-end mt-3">
+            <button type="submit" class="ef-btn ef-btn-primary ef-btn-sm">
+              <i class="mdi mdi-check" aria-hidden="true"></i>
+              <span>Registrar abono</span>
+            </button>
+          </div>
+        </form>
+      </div>
+
+      {% if goal.contributions.all %}
+      <div class="mt-3" style="font-size:0.78rem;">
+        <div class="text-muted mb-1" style="font-weight:600;text-transform:uppercase;letter-spacing:0.05em;font-size:0.68rem;">Últimos abonos</div>
+        <div class="d-flex flex-column gap-1">
+          {% for c in goal.contributions.all|slice:":3" %}
+          <div class="d-flex align-items-center justify-content-between gap-2" style="color:var(--text-secondary);">
+            <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+              {{ c.date|date:"d/m/Y" }} ·
+              {% if c.source == 'auto' %}Auto{% else %}Manual{% endif %}
+              {% if c.note %}({{ c.note }}){% endif %}
+            </span>
+            <strong class="tabular-nums" style="color:var(--success);white-space:nowrap;">+{{ c.amount|money:user_currency }}</strong>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
     </article>
+
+    <!-- Edit Goal Modal -->
+    <div
+      class="ef-modal-backdrop"
+      id="edit-goal-modal-{{ goal.pk }}"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="edit-goal-title-{{ goal.pk }}"
+      hidden
+    >
+      <div class="ef-modal">
+        <div class="ef-modal-head">
+          <h2 class="ef-modal-title" id="edit-goal-title-{{ goal.pk }}">Editar meta</h2>
+          <button
+            type="button"
+            class="ef-btn ef-btn-ghost ef-btn-icon"
+            aria-label="Cerrar"
+            data-ef-modal-close
+          >
+            <i class="mdi mdi-close" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <form method="post" action="{% url 'saving_goal_edit' goal.pk %}" novalidate>
+          {% csrf_token %}
+          <input type="hidden" name="form_prefix" value="goal_{{ goal.pk }}">
+          <input type="hidden" name="next" value="saving_goals_list">
+
+          <div class="form-group">
+            <label for="{{ form.title.id_for_label }}">{{ form.title.label }}</label>
+            {{ form.title }}
+          </div>
+
+          <div class="ef-grid ef-grid-2" style="gap:0.8rem;">
+            <div class="form-group mb-0">
+              <label for="{{ form.target_amount.id_for_label }}">{{ form.target_amount.label }}</label>
+              <div class="ef-amount-input-wrap">
+                <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+                {{ form.target_amount }}
+              </div>
+            </div>
+            <div class="form-group mb-0">
+              <label for="{{ form.saved_amount.id_for_label }}">{{ form.saved_amount.label }}</label>
+              <div class="ef-amount-input-wrap">
+                <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+                {{ form.saved_amount }}
+              </div>
+            </div>
+          </div>
+
+          <div class="ef-grid ef-grid-2 mt-3" style="gap:0.8rem;">
+            <div class="form-group mb-0">
+              <label for="{{ form.deadline.id_for_label }}">{{ form.deadline.label }}</label>
+              {{ form.deadline }}
+            </div>
+            <div class="form-group mb-0">
+              <label>{{ form.priority.label }}</label>
+              <div class="ef-segmented" role="radiogroup" aria-label="Prioridad de la meta">
+                {% for radio in form.priority %}
+                <label class="ef-segment-option">
+                  {{ radio.tag }}
+                  <span class="ef-segment-label" data-priority="{{ radio.data.value }}">{{ radio.choice_label }}</span>
+                </label>
+                {% endfor %}
+              </div>
+            </div>
+          </div>
+
+          <div class="ef-recurrence-box ef-recurrence-compact mt-3 {% if goal.auto_contribute %}is-enabled{% endif %}" data-auto-box>
+            <label class="ef-switch-row" for="{{ form.auto_contribute.id_for_label }}">
+              <span class="ef-switch-title">
+                <i class="mdi mdi-autorenew" style="color:var(--accent-soft);" aria-hidden="true"></i>
+                <span>{{ form.auto_contribute.label }}</span>
+              </span>
+              <span class="ef-switch">
+                {{ form.auto_contribute }}
+                <span class="ef-switch-track" aria-hidden="true"></span>
+              </span>
+            </label>
+
+            <div class="ef-recurrence-fields {% if not goal.auto_contribute %}d-none{% endif %}" data-auto-fields>
+              <div>
+                <label for="{{ form.auto_amount.id_for_label }}">{{ form.auto_amount.label }}</label>
+                <div class="ef-amount-input-wrap">
+                  <span class="ef-amount-prefix" aria-hidden="true">{{ user_currency.symbol }}</span>
+                  {{ form.auto_amount }}
+                </div>
+              </div>
+              <div>
+                <label for="{{ form.auto_day.id_for_label }}">{{ form.auto_day.label }}</label>
+                {{ form.auto_day }}
+              </div>
+              <label class="ef-check-row" style="grid-column:1 / -1;">
+                {{ form.deduct_from_budget }}
+                <span>{{ form.deduct_from_budget.label }}</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="ef-form-actions" style="justify-content:space-between;flex-wrap:wrap;">
+            <a href="{% url 'saving_goal_delete' goal.pk %}" class="ef-btn ef-btn-danger-ghost ef-btn-sm">
+              <i class="mdi mdi-trash-can-outline" aria-hidden="true"></i>
+              <span>Eliminar meta</span>
+            </a>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <button type="button" class="ef-btn ef-btn-ghost" data-ef-modal-close>Cancelar</button>
+              <button type="submit" class="ef-btn ef-btn-primary">Guardar cambios</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+    {% endwith %}
     {% endfor %}
   </div>
   {% else %}
@@ -64,10 +306,74 @@
     <div class="ef-empty">
       <div class="ef-empty-icon" aria-hidden="true"><i class="mdi mdi-coins"></i></div>
       <p class="ef-empty-title">No tienes metas de ahorro</p>
-      <p class="ef-empty-text">Crea tu primera meta para dar seguimiento visual a tu progreso.</p>
+      <p class="ef-empty-text">Crea tu primera meta para dar seguimiento visual a tu progreso y programar abonos mensuales.</p>
       <a href="{% url 'saving_goal_create' %}" class="ef-btn ef-btn-primary ef-btn-sm">Crear meta</a>
     </div>
   </div>
   {% endif %}
 </div>
 {% endblock contenido %}
+
+{% block script %}
+<script>
+(function () {
+  'use strict';
+
+  // Inline contribution toggle
+  document.querySelectorAll('[data-contribute-toggle]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      const panel = document.getElementById(btn.dataset.contributeToggle);
+      if (!panel) return;
+      const isHidden = panel.classList.toggle('d-none');
+      btn.setAttribute('aria-expanded', String(!isHidden));
+      if (!isHidden) {
+        const input = panel.querySelector('input[name="amount"]');
+        if (input) input.focus();
+      }
+    });
+  });
+
+  // Modal open/close handling
+  function closeModal(modal) {
+    if (!modal) return;
+    modal.hidden = true;
+    document.body.classList.remove('ef-modal-open');
+  }
+
+  document.querySelectorAll('[data-ef-modal-open]').forEach(function (trigger) {
+    trigger.addEventListener('click', function () {
+      const modal = document.getElementById(trigger.dataset.efModalOpen);
+      if (!modal) return;
+      modal.hidden = false;
+      document.body.classList.add('ef-modal-open');
+      const firstInput = modal.querySelector('input[type="text"], input[type="number"]');
+      if (firstInput) firstInput.focus();
+    });
+  });
+
+  document.querySelectorAll('.ef-modal-backdrop').forEach(function (modal) {
+    modal.addEventListener('click', function (event) {
+      if (event.target === modal || event.target.closest('[data-ef-modal-close]')) {
+        closeModal(modal);
+      }
+    });
+
+    const autoBox = modal.querySelector('[data-auto-box]');
+    const autoFields = modal.querySelector('[data-auto-fields]');
+    const autoToggle = autoBox && autoBox.querySelector('input[name$="auto_contribute"]');
+    if (autoToggle && autoFields) {
+      autoToggle.addEventListener('change', function () {
+        autoFields.classList.toggle('d-none', !autoToggle.checked);
+        autoBox.classList.toggle('is-enabled', autoToggle.checked);
+      });
+    }
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape') {
+      document.querySelectorAll('.ef-modal-backdrop:not([hidden])').forEach(closeModal);
+    }
+  });
+})();
+</script>
+{% endblock script %}
