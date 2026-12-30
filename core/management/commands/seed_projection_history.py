@@ -67,7 +67,8 @@ class Command(BaseCommand):
         )
 
     @transaction.atomic
-    def handle(self, *args, **options):
+    def handle(self, *_args, **options):
+        """Create only the marked sample expenses for the selected account."""
         username = options["username"]
         user = get_user_model().objects.filter(username=username).first()
         if user is None:

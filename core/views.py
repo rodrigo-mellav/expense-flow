@@ -31,6 +31,7 @@ from .services.recurring import record_recurrence_action, suggest_monthly_recurr
 from .services.projection import (
     calculate_month_comparison,
     calculate_month_projection,
+    previous_month_cutoff_date,
     total_previous_month_to_date,
 )
 
@@ -70,11 +71,11 @@ def index(request):
     expenses = Expense.objects.active().filter(user=request.user)
     today = timezone.localdate()
     month_start = today.replace(day=1)
-    previous_month_last_day = month_start - timedelta(days=1)
-    previous_month_cutoff_day = min(today.day, previous_month_last_day.day)
+    previous_month_cutoff_day = previous_month_cutoff_date(today).day
 
     total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     total_this_month = expenses.filter(date__gte=month_start).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    # Future-dated entries must not inflate the projection's daily spending rate.
     spent_through_today = expenses.filter(
         date__gte=month_start,
         date__lte=today,
@@ -87,7 +88,7 @@ def index(request):
     latest_expenses = expenses[:4]
     
     # Get or create budget for user
-    budget = Budget.objects.filter(user=request.user).first()
+    budget = _get_user_budget(request.user)
     monthly_budget = budget.monthly_budget if budget else None
     month_projection = calculate_month_projection(
         spent_through_today,
@@ -461,8 +462,6 @@ def api_expenses_by_category(request):
 @login_required
 def api_expenses_by_month(request):
     """Return JSON data for bar chart: expenses by month (last 12 months)."""
-    from datetime import timedelta
-    
     expenses = Expense.objects.active().filter(user=request.user)
     today = timezone.localdate()
     monthly_data = {}
@@ -496,7 +495,7 @@ def api_expenses_by_month(request):
 @login_required
 def budget_edit(request):
     """View to edit user's monthly budget"""
-    budget, created = Budget.objects.get_or_create(user=request.user)
+    budget, _ = Budget.objects.get_or_create(user=request.user)
     currency_meta = _get_user_currency_meta(request.user)
     
     form = BudgetForm(request.POST or None, instance=budget, currency_meta=currency_meta)

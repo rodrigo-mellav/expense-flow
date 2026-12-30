@@ -27,10 +27,8 @@ class MonthComparison(TypedDict):
     status: str
 
 
-def total_previous_month_to_date(
-    expenses: QuerySet[Expense],
-    reference_date: date,
-) -> Decimal:
+def previous_month_cutoff_date(reference_date: date) -> date:
+    """Return the matching day in the previous month, clamped to its last day."""
     if reference_date.month == 1:
         previous_year = reference_date.year - 1
         previous_month = 12
@@ -40,11 +38,17 @@ def total_previous_month_to_date(
 
     previous_month_last_day = monthrange(previous_year, previous_month)[1]
     comparison_day = min(reference_date.day, previous_month_last_day)
-    previous_month_start = date(previous_year, previous_month, 1)
-    previous_month_cutoff = date(previous_year, previous_month, comparison_day)
+    return date(previous_year, previous_month, comparison_day)
 
+
+def total_previous_month_to_date(
+    expenses: QuerySet[Expense],
+    reference_date: date,
+) -> Decimal:
+    """Sum previous-month expenses through the matching, safely clamped date."""
+    previous_month_cutoff = previous_month_cutoff_date(reference_date)
     return expenses.filter(
-        date__gte=previous_month_start,
+        date__gte=previous_month_cutoff.replace(day=1),
         date__lte=previous_month_cutoff,
     ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
 
@@ -53,6 +57,7 @@ def calculate_month_comparison(
     current_total: Decimal,
     previous_total: Decimal,
 ) -> MonthComparison:
+    """Compare month-to-date totals, leaving percentage undefined without a base."""
     amount_saved = previous_total - current_total
     percentage_saved = (
         amount_saved / previous_total * Decimal("100")
@@ -80,9 +85,11 @@ def calculate_month_projection(
     monthly_budget: Decimal | None,
     reference_date: date,
 ) -> MonthProjection:
+    """Estimate month-end spending from totals through a valid calendar date."""
     days_in_month = monthrange(reference_date.year, reference_date.month)[1]
     days_elapsed = reference_date.day
     days_remaining = days_in_month - days_elapsed
+    # A valid calendar date starts at day 1, so the daily-average divisor is nonzero.
     daily_average = total_spent / days_elapsed
     projected_total = daily_average * days_in_month
     budget_difference = (

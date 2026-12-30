@@ -9,6 +9,7 @@ import joblib
 import numpy as np
 from django.contrib.auth.models import User
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.http import Http404, HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
@@ -27,7 +28,7 @@ from .services.projection import (
 	total_previous_month_to_date,
 )
 from .services.reports import filter_expenses_for_report
-from .views import expense_create, expense_detail, expense_update, expense_calendar, index
+from .views import expense_create, expense_detail, expense_calendar, index
 
 
 class MonthProjectionTests(TestCase):
@@ -109,6 +110,18 @@ class MonthProjectionTests(TestCase):
 		)
 		self.assertEqual(last_day["days_remaining"], 0)
 		self.assertEqual(last_day["suggested_daily_spend"], Decimal("0"))
+
+	def test_projection_handles_first_day_of_leap_month(self):
+		projection = calculate_month_projection(
+			Decimal("10.00"),
+			None,
+			date(2028, 2, 1),
+		)
+
+		self.assertEqual(projection["days_elapsed"], 1)
+		self.assertEqual(projection["days_in_month"], 29)
+		self.assertEqual(projection["daily_average"], Decimal("10.00"))
+		self.assertEqual(projection["projected_total"], Decimal("290.00"))
 
 
 class MonthProjectionViewTests(TestCase):
@@ -204,6 +217,16 @@ class MonthComparisonTests(TestCase):
 				Decimal("30.00"),
 			)
 
+	def test_previous_month_total_handles_year_rollover(self):
+		self.create_expense(date(2025, 12, 15), "50.00")
+		self.create_expense(date(2025, 12, 16), "100.00")
+		expenses = Expense.objects.filter(user=self.user)
+
+		self.assertEqual(
+			total_previous_month_to_date(expenses, date(2026, 1, 15)),
+			Decimal("50.00"),
+		)
+
 
 class SeedProjectionHistoryCommandTests(TestCase):
 	def setUp(self):
@@ -211,6 +234,10 @@ class SeedProjectionHistoryCommandTests(TestCase):
 
 	def seeded_expenses(self, user):
 		return Expense.objects.filter(user=user, description=SEED_DESCRIPTION)
+
+	def test_missing_user_reports_a_command_error(self):
+		with self.assertRaisesMessage(CommandError, "No existe el usuario"):
+			call_command("seed_projection_history", username="missing-demo")
 
 	def month_total(self, user, month, cutoff_day=None):
 		expenses = self.seeded_expenses(user).filter(
