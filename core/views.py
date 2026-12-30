@@ -28,6 +28,11 @@ from .services import advance_recurring_expenses, ensure_recurring_defaults, bui
 from .services.calendar import build_month_calendar
 from .services.exporters import build_pdf_report, build_xlsx_report
 from .services.recurring import record_recurrence_action, suggest_monthly_recurrence
+from .services.projection import (
+    calculate_month_comparison,
+    calculate_month_projection,
+    total_previous_month_to_date,
+)
 
 
 def _get_user_budget(user):
@@ -63,16 +68,32 @@ def index(request):
     _sync_recurring_expenses(request.user)
     sync_financial_automations(request.user)
     expenses = Expense.objects.active().filter(user=request.user)
-    month_start = timezone.localdate().replace(day=1)
     today = timezone.localdate()
+    month_start = today.replace(day=1)
+    previous_month_last_day = month_start - timedelta(days=1)
+    previous_month_cutoff_day = min(today.day, previous_month_last_day.day)
 
     total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     total_this_month = expenses.filter(date__gte=month_start).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-    latest_expenses = expenses[:5]
+    spent_through_today = expenses.filter(
+        date__gte=month_start,
+        date__lte=today,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    previous_month_total = total_previous_month_to_date(expenses, today)
+    month_comparison = calculate_month_comparison(
+        spent_through_today,
+        previous_month_total,
+    )
+    latest_expenses = expenses[:4]
     
     # Get or create budget for user
     budget = Budget.objects.filter(user=request.user).first()
     monthly_budget = budget.monthly_budget if budget else None
+    month_projection = calculate_month_projection(
+        spent_through_today,
+        monthly_budget,
+        today,
+    )
     remaining_budget = None
     budget_percentage = 0
     
@@ -102,6 +123,10 @@ def index(request):
         "remaining_budget": remaining_budget,
         "budget_percentage": budget_percentage,
         "budget": budget,
+        "month_projection": month_projection,
+        "month_comparison": month_comparison,
+        "reference_date": today,
+        "previous_month_cutoff_day": previous_month_cutoff_day,
         "saving_goals": saving_goals,
         "upcoming_fixed_expenses": upcoming_fixed_expenses,
         "upcoming_recurring_templates": upcoming_recurring_templates,

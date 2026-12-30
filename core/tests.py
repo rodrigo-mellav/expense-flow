@@ -8,19 +8,253 @@ from unittest.mock import Mock, patch
 import joblib
 import numpy as np
 from django.contrib.auth.models import User
+from django.core.management import call_command
 from django.http import Http404, HttpResponse
 from django.test import RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
 from .models import Budget, Expense, RecurrenceAction, UserProfile
+from .management.commands.seed_projection_history import SEED_DESCRIPTION
 from .services.categorizer import suggest_category
 from .services.recurring import (
 	advance_recurring_expenses,
 	suggest_monthly_recurrence,
 )
+from .services.projection import (
+	calculate_month_comparison,
+	calculate_month_projection,
+	total_previous_month_to_date,
+)
 from .services.reports import filter_expenses_for_report
-from .views import expense_create, expense_detail, expense_update, expense_calendar
+from .views import expense_create, expense_detail, expense_update, expense_calendar, index
+
+
+class MonthProjectionTests(TestCase):
+	def test_projection_stays_under_monthly_budget(self):
+		projection = calculate_month_projection(
+			Decimal("100.00"),
+			Decimal("1000.00"),
+			date(2026, 4, 10),
+		)
+
+		self.assertEqual(projection["days_elapsed"], 10)
+		self.assertEqual(projection["days_in_month"], 30)
+		self.assertEqual(projection["days_remaining"], 20)
+		self.assertEqual(projection["daily_average"], Decimal("10"))
+		self.assertEqual(projection["projected_total"], Decimal("300"))
+		self.assertEqual(projection["budget_difference"], Decimal("-700.00"))
+		self.assertEqual(projection["suggested_daily_spend"], Decimal("45"))
+		self.assertEqual(projection["status"], "success")
+
+	def test_projection_exceeds_budget(self):
+		projection = calculate_month_projection(
+			Decimal("600.00"),
+			Decimal("500.00"),
+			date(2026, 4, 10),
+		)
+
+		self.assertEqual(projection["budget_difference"], Decimal("1300.00"))
+		self.assertEqual(projection["suggested_daily_spend"], Decimal("0"))
+		self.assertEqual(projection["status"], "danger")
+
+	def test_projection_warns_before_budget_is_reached(self):
+		projection = calculate_month_projection(
+			Decimal("200.00"),
+			Decimal("500.00"),
+			date(2026, 4, 10),
+		)
+
+		self.assertEqual(projection["budget_difference"], Decimal("100.00"))
+		self.assertEqual(projection["suggested_daily_spend"], Decimal("15"))
+		self.assertEqual(projection["status"], "warning")
+
+	def test_projection_without_budget(self):
+		projection = calculate_month_projection(
+			Decimal("120.00"),
+			None,
+			date(2026, 4, 12),
+		)
+
+		self.assertEqual(projection["projected_total"], Decimal("300"))
+		self.assertIsNone(projection["budget_difference"])
+		self.assertIsNone(projection["suggested_daily_spend"])
+		self.assertEqual(projection["status"], "neutral")
+
+	def test_projection_keeps_decimal_precision_and_handles_zero_spend(self):
+		projection = calculate_month_projection(
+			Decimal("1234.56"),
+			Decimal("5000.00"),
+			date(2026, 4, 10),
+		)
+
+		self.assertEqual(projection["daily_average"], Decimal("123.456"))
+		self.assertEqual(projection["projected_total"], Decimal("3703.680"))
+		self.assertEqual(projection["budget_difference"], Decimal("-1296.320"))
+		self.assertEqual(projection["suggested_daily_spend"], Decimal("188.272"))
+
+		zero_spend = calculate_month_projection(
+			Decimal("0.00"),
+			Decimal("300.00"),
+			date(2026, 4, 10),
+		)
+		self.assertEqual(zero_spend["daily_average"], Decimal("0"))
+		self.assertEqual(zero_spend["projected_total"], Decimal("0"))
+		self.assertEqual(zero_spend["suggested_daily_spend"], Decimal("15"))
+
+		last_day = calculate_month_projection(
+			Decimal("100.00"),
+			Decimal("150.00"),
+			date(2026, 4, 30),
+		)
+		self.assertEqual(last_day["days_remaining"], 0)
+		self.assertEqual(last_day["suggested_daily_spend"], Decimal("0"))
+
+
+class MonthProjectionViewTests(TestCase):
+	def test_future_expenses_do_not_change_projection_daily_average(self):
+		user = User.objects.create_user(username="projection", password="test12345")
+		Expense.objects.create(
+			user=user,
+			title="Gasto registrado",
+			amount=Decimal("100.00"),
+			category=Expense.CATEGORY_OTHER,
+			date=date(2026, 4, 5),
+		)
+		Expense.objects.create(
+			user=user,
+			title="Gasto futuro",
+			amount=Decimal("900.00"),
+			category=Expense.CATEGORY_OTHER,
+			date=date(2026, 4, 20),
+		)
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = user
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 4, 10)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = index(request)
+
+		self.assertEqual(response.status_code, 200)
+		dashboard_context = render_view.call_args.args[2]
+		self.assertEqual(
+			dashboard_context["month_projection"]["daily_average"],
+			Decimal("10"),
+		)
+		self.assertEqual(dashboard_context["total_this_month"], Decimal("1000"))
+
+
+class MonthComparisonTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="month-comparison", password="test12345")
+
+	def create_expense(self, expense_date, amount):
+		return Expense.objects.create(
+			user=self.user,
+			title="Comparación mensual",
+			amount=Decimal(amount),
+			category=Expense.CATEGORY_OTHER,
+			date=expense_date,
+		)
+
+	def test_previous_month_total_and_comparison_with_expenses(self):
+		self.create_expense(date(2026, 3, 10), "100.00")
+		self.create_expense(date(2026, 3, 16), "500.00")
+		self.create_expense(date(2026, 4, 10), "60.00")
+		expenses = Expense.objects.filter(user=self.user)
+
+		previous_total = total_previous_month_to_date(expenses, date(2026, 4, 15))
+		comparison = calculate_month_comparison(Decimal("75.00"), previous_total)
+
+		self.assertEqual(previous_total, Decimal("100.00"))
+		self.assertEqual(comparison["amount_saved"], Decimal("25.00"))
+		self.assertEqual(comparison["percentage_saved"], Decimal("25.00"))
+		self.assertEqual(comparison["status"], "success")
+
+	def test_zero_previous_month_has_no_percentage_base(self):
+		self.create_expense(date(2026, 4, 10), "75.00")
+		expenses = Expense.objects.filter(user=self.user)
+
+		previous_total = total_previous_month_to_date(expenses, date(2026, 4, 15))
+		comparison = calculate_month_comparison(Decimal("75.00"), previous_total)
+
+		self.assertEqual(previous_total, Decimal("0.00"))
+		self.assertEqual(comparison["amount_saved"], Decimal("-75.00"))
+		self.assertIsNone(comparison["percentage_saved"])
+		self.assertEqual(comparison["status"], "warning")
+
+	def test_previous_month_cutoff_clamps_to_shorter_month_and_same_day(self):
+		self.create_expense(date(2026, 2, 28), "20.00")
+		self.create_expense(date(2026, 3, 30), "30.00")
+		self.create_expense(date(2026, 3, 31), "40.00")
+		expenses = Expense.objects.filter(user=self.user)
+
+		with self.subTest(reference_date=date(2026, 3, 31)):
+			self.assertEqual(
+				total_previous_month_to_date(expenses, date(2026, 3, 31)),
+				Decimal("20.00"),
+			)
+		with self.subTest(reference_date=date(2026, 4, 30)):
+			self.assertEqual(
+				total_previous_month_to_date(expenses, date(2026, 4, 30)),
+				Decimal("30.00"),
+			)
+
+
+class SeedProjectionHistoryCommandTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="demo", password="test12345")
+
+	def seeded_expenses(self, user):
+		return Expense.objects.filter(user=user, description=SEED_DESCRIPTION)
+
+	def month_total(self, user, month, cutoff_day=None):
+		expenses = self.seeded_expenses(user).filter(
+			date__year=2026,
+			date__month=month,
+		)
+		if cutoff_day is not None:
+			expenses = expenses.filter(date__day__lte=cutoff_day)
+		return sum(expenses.values_list("amount", flat=True), Decimal("0.00"))
+
+	def test_default_seed_is_idempotent_and_preserves_existing_budget(self):
+		Budget.objects.create(
+			user=self.user,
+			monthly_budget=Decimal("600000.00"),
+		)
+
+		call_command("seed_projection_history")
+		call_command("seed_projection_history")
+
+		self.assertEqual(self.seeded_expenses(self.user).count(), 41)
+		self.assertEqual(self.month_total(self.user, 9), Decimal("345000.00"))
+		self.assertEqual(self.month_total(self.user, 10), Decimal("415000.00"))
+		self.assertEqual(self.month_total(self.user, 10, 30), Decimal("402000.00"))
+		self.assertEqual(self.month_total(self.user, 11), Decimal("388000.00"))
+		self.assertEqual(self.user.budget.monthly_budget, Decimal("600000.00"))
+
+	def test_reset_only_replaces_seed_expenses_for_requested_user(self):
+		other_user = User.objects.create_user(username="other-demo", password="test12345")
+		call_command("seed_projection_history", username="other-demo")
+		unrelated_expense = Expense.objects.create(
+			user=self.user,
+			title="Gasto propio",
+			amount=Decimal("1000.00"),
+			category=Expense.CATEGORY_OTHER,
+			date=date(2026, 10, 10),
+		)
+
+		call_command("seed_projection_history", username="demo")
+		call_command("seed_projection_history", username="demo", reset=True)
+
+		self.assertEqual(self.seeded_expenses(self.user).count(), 41)
+		self.assertTrue(Expense.objects.filter(pk=unrelated_expense.pk).exists())
+		self.assertEqual(self.seeded_expenses(other_user).count(), 41)
+		self.assertEqual(self.user.budget.monthly_budget, Decimal("550000.00"))
 
 
 class ExpenseAccessTests(TestCase):

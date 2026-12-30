@@ -48,6 +48,15 @@ def money(value, currency_meta=None):
 
 
 @register.filter
+def money_budget_difference(value, currency_meta=None):
+    """Format a budget margin as positive and a projected overspend as negative."""
+    amount = _to_decimal(value)
+    formatted = money(abs(amount), currency_meta)
+    sign = "-" if amount > 0 else "+"
+    return f"{sign}{formatted}"
+
+
+@register.filter
 def money_raw(value, currency_meta=None):
     """Format an amount for HTML <input type='number'> without trailing .00 on CLP."""
     if value is None or value == "":

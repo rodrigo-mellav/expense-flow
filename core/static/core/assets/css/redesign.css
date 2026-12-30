@@ -733,6 +733,11 @@ a:hover {
   padding: 0.85rem 0.65rem;
 }
 
+.ef-list-compact .ef-row {
+  gap: 0.65rem;
+  padding: 0.55rem 0.65rem;
+}
+
 .ef-inline-empty {
   flex: 1 1 auto;
   display: flex;
@@ -1644,6 +1649,161 @@ html.light-mode input[type="month"]::-webkit-calendar-picker-indicator {
 
 .ef-budget-status.is-ok { color: var(--success); }
 .ef-budget-status.is-over { color: var(--danger); }
+
+.ef-projection-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.7rem;
+  align-items: stretch;
+  margin-bottom: 0.75rem;
+  padding: 0.9rem 0;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ef-projection-stat {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+  padding: 0.75rem 0.8rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.ef-projection-stat-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+}
+
+.ef-projection-stat-heading i {
+  flex: 0 0 auto;
+  margin-top: 0.05rem;
+  color: var(--accent-soft);
+  font-size: 0.9rem;
+}
+
+.ef-projection-stat-heading > span {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+}
+
+.ef-projection-stat strong {
+  display: block;
+  color: var(--text-primary);
+  font-size: 0.98rem;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+
+.ef-projection-card.is-success .ef-projection-stat.is-primary strong { color: var(--success); }
+.ef-projection-card.is-warning .ef-projection-stat.is-primary strong { color: var(--warning); }
+.ef-projection-card.is-danger .ef-projection-stat.is-primary strong { color: var(--danger); }
+
+.ef-projection-header-chips {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ef-projection-date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.74rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ef-projection-date-chip i {
+  color: var(--accent-soft);
+  font-size: 0.9rem;
+}
+
+.ef-projection-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+  gap: 0.75rem 1rem;
+  margin-bottom: 0;
+  padding: 0 0 0.9rem;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.ef-projection-comparison-caption {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
+.ef-projection-period {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.ef-projection-period span {
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.ef-projection-period small {
+  color: var(--text-muted);
+  font-size: 0.72rem;
+}
+
+.ef-projection-period strong {
+  color: var(--text-primary);
+  font-size: 1.15rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.ef-projection-ratio {
+  display: block;
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 0.38rem;
+  margin: 0.1rem 0;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle-hover);
+  appearance: none;
+}
+
+.ef-projection-ratio::-webkit-meter-bar {
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle-hover);
+}
+
+.ef-projection-ratio::-webkit-meter-optimum-value,
+.ef-projection-ratio::-webkit-meter-suboptimum-value,
+.ef-projection-ratio::-webkit-meter-even-less-good-value {
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
+
+.ef-projection-ratio::-moz-meter-bar {
+  border-radius: var(--radius-full);
+  background: var(--accent);
+}
 
 .ef-goal-item {
   padding: 0.85rem 0.95rem;
@@ -3035,6 +3195,10 @@ html.light-mode .ef-ticket {
   .ef-grid-2-uneven,
   .ef-form-layout {
     grid-template-columns: 1fr;
+  }
+
+  .ef-projection-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .ef-preview-sticky {
