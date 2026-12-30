@@ -1,6 +1,6 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="forest" data-mode="light" class="light-mode">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -8,11 +8,12 @@
       (function () {
         try {
           var storedTheme = localStorage.getItem('expenseflow-theme') || localStorage.getItem('theme');
-          if (storedTheme === 'light') {
-            document.documentElement.classList.add('light-mode');
-          }
+          var isDark = storedTheme === 'dark';
+          document.documentElement.setAttribute('data-theme', 'forest');
+          document.documentElement.setAttribute('data-mode', isDark ? 'dark' : 'light');
+          document.documentElement.classList.toggle('light-mode', !isDark);
         } catch (error) {
-          // Ignore storage access errors and keep default dark theme.
+          // Ignore storage access errors and keep default light forest theme.
         }
       })();
     </script>
@@ -21,7 +22,8 @@
     <link rel="stylesheet" href="{% static 'core/assets/vendors/css/vendor.bundle.base.css' %}">
     <link rel="stylesheet" href="{% static 'core/assets/css/style.css' %}">
     <link rel="shortcut icon" href="{% static 'core/assets/images/favicon.png' %}" />
-    <link rel="stylesheet" href="{% static 'core/assets/css/redesign.css' %}?v=20261230g">
+    <link rel="stylesheet" href="{% static 'core/assets/css/forest-tokens.css' %}?v=20261230k">
+    <link rel="stylesheet" href="{% static 'core/assets/css/redesign.css' %}?v=20261230r">
     {% block extra_css %}{% endblock extra_css %}
   </head>
   <body
@@ -32,140 +34,196 @@
   >
     <a class="skip-link" href="#main-content">Saltar al contenido principal</a>
 
-    <!-- Top Navigation -->
-    <nav class="navbar-main" aria-label="Navegación principal">
-      <div class="navbar-container">
-        <div class="navbar-brand">
-          <a href="{% url 'dashboard' %}" class="brand-logo">
-            <span class="brand-mark" aria-hidden="true">
-              <i class="mdi mdi-wallet-outline"></i>
-            </span>
-            <span>ExpenseFlow</span>
-          </a>
+    <div class="ef-app-frame">
+      <!-- Floating Forest-Green Navigation Rail (collapses to off-canvas drawer on tablet/mobile) -->
+      <aside class="ef-rail" id="efRail" aria-label="Navegación principal">
+        <div class="ef-rail-top">
+          <div class="ef-rail-brand-row">
+            <a href="{% url 'dashboard' %}" class="ef-rail-brand" aria-label="ExpenseFlow">
+              <span class="brand-mark" aria-hidden="true">
+                <i class="mdi mdi-wallet-outline"></i>
+              </span>
+              <span class="ef-rail-brand-text">ExpenseFlow</span>
+            </a>
+            <button type="button" class="ef-rail-close" id="efDrawerClose" aria-label="Cerrar menú">
+              <i class="mdi mdi-close" aria-hidden="true"></i>
+            </button>
+          </div>
+
+          <nav class="ef-rail-nav" aria-label="Secciones">
+            <a href="{% url 'dashboard' %}" data-tooltip="Panel" class="ef-rail-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'index' %}active{% endif %}">
+              <i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i>
+              <span class="ef-rail-label">Panel</span>
+            </a>
+            <a href="{% url 'charts' %}" data-tooltip="Gráficos" class="ef-rail-link {% if request.resolver_match.url_name == 'charts' %}active{% endif %}">
+              <i class="mdi mdi-chart-donut" aria-hidden="true"></i>
+              <span class="ef-rail-label">Gráficos</span>
+            </a>
+            <a href="{% url 'expense_calendar' %}" data-tooltip="Calendario" class="ef-rail-link {% if request.resolver_match.url_name == 'expense_calendar' %}active{% endif %}">
+              <i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i>
+              <span class="ef-rail-label">Calendario</span>
+            </a>
+            <a href="{% url 'expense_list' %}" data-tooltip="Gastos" class="ef-rail-link {% if request.resolver_match.url_name == 'expense_list' or request.resolver_match.url_name == 'expense_detail' %}active{% endif %}">
+              <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i>
+              <span class="ef-rail-label">Gastos</span>
+            </a>
+            <a href="{% url 'saving_goals_list' %}" data-tooltip="Metas" class="ef-rail-link {% if request.resolver_match.url_name == 'saving_goals_list' or request.resolver_match.url_name == 'saving_goal_create' or request.resolver_match.url_name == 'saving_goal_edit' %}active{% endif %}">
+              <i class="mdi mdi-coins" aria-hidden="true"></i>
+              <span class="ef-rail-label">Metas</span>
+            </a>
+            <a href="{% url 'expense_create' %}" data-tooltip="Nuevo gasto" class="ef-rail-link is-cta {% if request.resolver_match.url_name == 'expense_create' or request.resolver_match.url_name == 'expense_update' %}active{% endif %}">
+              <i class="mdi mdi-plus" aria-hidden="true"></i>
+              <span class="ef-rail-label">Nuevo gasto</span>
+            </a>
+          </nav>
         </div>
 
-        <div class="navbar-nav-center">
-          <a href="{% url 'dashboard' %}" class="nav-link-item {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'index' %}active{% endif %}">
-            <i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i>
-            <span>Panel</span>
-          </a>
-          <a href="{% url 'charts' %}" class="nav-link-item {% if request.resolver_match.url_name == 'charts' %}active{% endif %}">
-            <i class="mdi mdi-chart-donut" aria-hidden="true"></i>
-            <span>Gráficos</span>
-          </a>
-          <a href="{% url 'expense_calendar' %}" class="nav-link-item {% if request.resolver_match.url_name == 'expense_calendar' %}active{% endif %}">
-            <i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i>
-            <span>Calendario</span>
-          </a>
-          <a href="{% url 'expense_list' %}" class="nav-link-item {% if request.resolver_match.url_name == 'expense_list' or request.resolver_match.url_name == 'expense_detail' %}active{% endif %}">
-            <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i>
-            <span>Gastos</span>
-          </a>
-          <a href="{% url 'expense_create' %}" class="nav-link-item nav-cta {% if request.resolver_match.url_name == 'expense_create' or request.resolver_match.url_name == 'expense_update' %}active{% endif %}">
-            <i class="mdi mdi-plus" aria-hidden="true"></i>
-            <span>Nuevo</span>
-          </a>
-        </div>
-
-        <div class="navbar-actions">
-          <button class="btn-theme-toggle" id="themeToggle" type="button" title="Cambiar a modo claro" aria-label="Cambiar a modo claro" aria-pressed="false">
-            <i class="mdi mdi-moon-waning-crescent" id="themeIcon" aria-hidden="true"></i>
+        <div class="ef-rail-bottom">
+          <button type="button" class="ef-rail-theme-btn" id="railThemeToggle" title="Cambiar a modo oscuro" aria-label="Cambiar a modo oscuro" aria-pressed="false">
+            <i class="mdi mdi-white-balance-sunny" id="railThemeIcon" aria-hidden="true"></i>
+            <span class="ef-rail-label" id="railThemeLabel">Modo oscuro</span>
           </button>
 
-          <div class="navbar-dropdown">
-            <button class="navbar-profile-btn" id="profileDropdown" type="button" data-ef-menu-toggle aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu">
+          <div class="ef-rail-profile navbar-dropdown">
+            <button
+              type="button"
+              class="ef-rail-profile-btn"
+              id="railProfileDropdown"
+              data-ef-menu-toggle
+              aria-haspopup="true"
+              aria-expanded="false"
+              aria-controls="railProfileMenu"
+              title="{{ user.first_name|default:user.username }}"
+              aria-label="Menú de perfil de {{ user.first_name|default:user.username }}"
+            >
               <img src="{% static 'core/assets/images/faces/face15.jpg' %}" alt="{{ user.username }}" class="profile-avatar">
-              <span class="profile-username">{{ user.username }}</span>
-              <i class="mdi mdi-chevron-down" aria-hidden="true"></i>
+              <span class="ef-rail-profile-meta">
+                <strong>{{ user.first_name|default:user.username }}</strong>
+                <small>{{ user.username }}</small>
+              </span>
+              <i class="mdi mdi-chevron-up ef-rail-profile-caret" aria-hidden="true"></i>
             </button>
-            <div class="ef-dropdown-menu" id="profileMenu" role="menu">
+            <div class="ef-dropdown-menu" id="railProfileMenu" role="menu">
               <div class="ef-dropdown-header">
                 <small>Sesión iniciada</small>
                 <strong>{{ user.first_name|default:user.username }}</strong>
               </div>
               <a href="{% url 'profile_edit' %}" class="ef-dropdown-item" role="menuitem">
                 <i class="mdi mdi-account-outline" aria-hidden="true"></i>
-                <span>Mi perfil</span>
+                <span>Perfil</span>
               </a>
-              <a href="{% url 'saving_goals_list' %}" class="ef-dropdown-item" role="menuitem">
-                <i class="mdi mdi-coins" aria-hidden="true"></i>
-                <span>Metas de ahorro</span>
+              <a href="{% url 'budget_edit' %}" class="ef-dropdown-item" role="menuitem">
+                <i class="mdi mdi-tune" aria-hidden="true"></i>
+                <span>Presupuesto / Ajustes</span>
               </a>
               <div class="ef-dropdown-divider" role="separator"></div>
               <a href="{% url 'logout' %}" class="ef-dropdown-item is-danger" role="menuitem">
                 <i class="mdi mdi-logout" aria-hidden="true"></i>
-                <span>Salir</span>
+                <span>Cerrar sesión</span>
               </a>
             </div>
           </div>
         </div>
-      </div>
-    </nav>
+      </aside>
 
-    <!-- Main Content -->
-    <main id="main-content" class="main-container" role="main">
-      <div class="dashboard-container app-shell">
-        {% if messages %}
-        <div class="messages-container">
-          {% for message in messages %}
-          {% if "recurrence-undo" in message.tags %}
-          <div class="recurrence-undo-toast" role="status" data-recurrence-undo-toast data-expires-at="{{ request.session.recurrence_undo_expires_at|default:0 }}">
-            <div class="recurrence-undo-toast-body">
-              <i class="mdi mdi-history" aria-hidden="true"></i>
-              <span>{{ message }}</span>
+      <div class="ef-drawer-backdrop" id="efDrawerBackdrop" aria-hidden="true"></div>
+
+      <!-- Main Workspace -->
+      <div class="ef-workspace">
+        <header class="ef-topbar">
+          <div class="ef-topbar-inner">
+            <div class="ef-topbar-left">
+              <button
+                type="button"
+                class="ef-drawer-toggle"
+                id="efDrawerToggle"
+                aria-label="Abrir menú de navegación"
+                aria-expanded="false"
+                aria-controls="efRail"
+              >
+                <i class="mdi mdi-menu" aria-hidden="true"></i>
+              </button>
+              <a href="{% url 'dashboard' %}" class="ef-topbar-brand">
+                <span class="ef-topbar-dot" aria-hidden="true"></span>
+                <span>ExpenseFlow</span>
+              </a>
             </div>
-            <div class="recurrence-undo-toast-actions">
-              <span class="recurrence-undo-countdown" data-recurrence-undo-countdown aria-live="off">10 s</span>
-              <form method="post" action="{% url 'undo_recurrence_action' %}">
-                {% csrf_token %}
-                <input type="hidden" name="token" value="{{ request.session.recurrence_undo_token }}">
-                <button class="ef-btn ef-btn-soft ef-btn-sm" type="submit" data-recurrence-undo-button>Deshacer</button>
-              </form>
+
+            <div class="ef-topbar-actions">
+              <button class="btn-theme-toggle" id="themeToggle" type="button" title="Cambiar a modo oscuro" aria-label="Cambiar a modo oscuro" aria-pressed="false">
+                <i class="mdi mdi-white-balance-sunny" id="themeIcon" aria-hidden="true"></i>
+              </button>
+
+              <div class="navbar-dropdown">
+                <button class="navbar-profile-btn" id="profileDropdown" type="button" data-ef-menu-toggle aria-haspopup="true" aria-expanded="false" aria-controls="profileMenu">
+                  <img src="{% static 'core/assets/images/faces/face15.jpg' %}" alt="{{ user.username }}" class="profile-avatar">
+                  <span class="profile-username">{{ user.username }}</span>
+                  <i class="mdi mdi-chevron-down" aria-hidden="true"></i>
+                </button>
+                <div class="ef-dropdown-menu" id="profileMenu" role="menu">
+                  <div class="ef-dropdown-header">
+                    <small>Sesión iniciada</small>
+                    <strong>{{ user.first_name|default:user.username }}</strong>
+                  </div>
+                  <a href="{% url 'profile_edit' %}" class="ef-dropdown-item" role="menuitem">
+                    <i class="mdi mdi-account-outline" aria-hidden="true"></i>
+                    <span>Perfil</span>
+                  </a>
+                  <a href="{% url 'budget_edit' %}" class="ef-dropdown-item" role="menuitem">
+                    <i class="mdi mdi-tune" aria-hidden="true"></i>
+                    <span>Presupuesto / Ajustes</span>
+                  </a>
+                  <div class="ef-dropdown-divider" role="separator"></div>
+                  <a href="{% url 'logout' %}" class="ef-dropdown-item is-danger" role="menuitem">
+                    <i class="mdi mdi-logout" aria-hidden="true"></i>
+                    <span>Cerrar sesión</span>
+                  </a>
+                </div>
+              </div>
             </div>
-            <div class="recurrence-undo-bar" aria-hidden="true"></div>
           </div>
-          {% else %}
-          <div class="alert {% if 'error' in message.tags %}alert-danger{% elif 'warning' in message.tags %}alert-warning{% elif 'info' in message.tags %}alert-info{% else %}alert-success{% endif %}" role="alert">
-            <i class="mdi {% if 'error' in message.tags %}mdi-alert-circle-outline{% elif 'warning' in message.tags %}mdi-alert-outline{% elif 'info' in message.tags %}mdi-information-outline{% else %}mdi-check-circle-outline{% endif %}" aria-hidden="true"></i>
-            <span>{{ message }}</span>
-          </div>
-          {% endif %}
-          {% endfor %}
-        </div>
-        {% endif %}
+        </header>
 
-        {% block contenido %}
-        {% endblock contenido %}
+        <main id="main-content" class="main-container" role="main">
+          <div class="dashboard-container app-shell">
+            {% if messages %}
+            <div class="messages-container">
+              {% for message in messages %}
+              {% if "recurrence-undo" in message.tags %}
+              <div class="recurrence-undo-toast" role="status" data-recurrence-undo-toast data-expires-at="{{ request.session.recurrence_undo_expires_at|default:0 }}">
+                <div class="recurrence-undo-toast-body">
+                  <i class="mdi mdi-history" aria-hidden="true"></i>
+                  <span>{{ message }}</span>
+                </div>
+                <div class="recurrence-undo-toast-actions">
+                  <span class="recurrence-undo-countdown" data-recurrence-undo-countdown aria-live="off">10 s</span>
+                  <form method="post" action="{% url 'undo_recurrence_action' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="token" value="{{ request.session.recurrence_undo_token }}">
+                    <button class="ef-btn ef-btn-primary ef-btn-sm" type="submit" data-recurrence-undo-button>Deshacer</button>
+                  </form>
+                </div>
+                <div class="recurrence-undo-bar" aria-hidden="true"></div>
+              </div>
+              {% else %}
+              <div class="alert {% if 'error' in message.tags %}alert-danger{% elif 'warning' in message.tags %}alert-warning{% elif 'info' in message.tags %}alert-info{% else %}alert-success{% endif %}" role="alert">
+                <i class="mdi {% if 'error' in message.tags %}mdi-alert-circle-outline{% elif 'warning' in message.tags %}mdi-alert-outline{% elif 'info' in message.tags %}mdi-information-outline{% else %}mdi-check-circle-outline{% endif %}" aria-hidden="true"></i>
+                <span>{{ message }}</span>
+              </div>
+              {% endif %}
+              {% endfor %}
+            </div>
+            {% endif %}
+
+            {% block contenido %}
+            {% endblock contenido %}
+          </div>
+        </main>
       </div>
-    </main>
-
-    <!-- Mobile Bottom Navigation Bar -->
-    <nav class="ef-bottom-nav" aria-label="Navegación móvil">
-      <a href="{% url 'dashboard' %}" class="ef-bottom-link {% if request.resolver_match.url_name == 'dashboard' or request.resolver_match.url_name == 'index' %}active{% endif %}">
-        <i class="mdi mdi-view-dashboard-outline" aria-hidden="true"></i>
-        <span>Panel</span>
-      </a>
-      <a href="{% url 'charts' %}" class="ef-bottom-link {% if request.resolver_match.url_name == 'charts' %}active{% endif %}">
-        <i class="mdi mdi-chart-donut" aria-hidden="true"></i>
-        <span>Gráficos</span>
-      </a>
-      <a href="{% url 'expense_create' %}" class="ef-bottom-link is-add" aria-label="Nuevo gasto">
-        <span class="ef-bottom-add-btn">
-          <i class="mdi mdi-plus" aria-hidden="true"></i>
-        </span>
-      </a>
-      <a href="{% url 'expense_calendar' %}" class="ef-bottom-link {% if request.resolver_match.url_name == 'expense_calendar' %}active{% endif %}">
-        <i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i>
-        <span>Calendario</span>
-      </a>
-      <a href="{% url 'expense_list' %}" class="ef-bottom-link {% if request.resolver_match.url_name == 'expense_list' or request.resolver_match.url_name == 'expense_detail' %}active{% endif %}">
-        <i class="mdi mdi-format-list-bulleted" aria-hidden="true"></i>
-        <span>Gastos</span>
-      </a>
-    </nav>
+    </div>
 
     <script src="{% static 'core/assets/vendors/js/vendor.bundle.base.js' %}"></script>
-    <script src="{% static 'core/assets/js/expenseflow-ui.js' %}?v=20261227f"></script>
+    <script src="{% static 'core/assets/js/expenseflow-ui.js' %}?v=20261230k"></script>
     {% block script %}{% endblock script %}
   </body>
 </html>

@@ -7,11 +7,11 @@
 <div class="ef-stack">
 
   <!-- Compact Header -->
-  <header class="ef-page-header mb-0">
+  <header class="ef-page-header ef-page-hero mb-0">
     <div class="ef-page-header-text">
       <span class="ef-eyebrow">Analítica</span>
       <h1 class="ef-page-title">Gráficos</h1>
-      <p class="ef-page-subtitle">Distribución por categoría y evolución de tus últimos 12 meses.</p>
+      <p class="ef-page-subtitle">Distribución por categoría, ritmo del mes y evolución anual.</p>
     </div>
   </header>
 
@@ -99,6 +99,49 @@
         <canvas id="monthlyChart"></canvas>
       </div>
     </article>
+
+    <article class="ef-card ef-card-pad ef-chart-pace-card">
+      <div class="ef-card-head">
+        <div>
+          <h2 class="ef-card-title">
+            <i class="mdi mdi-chart-timeline-variant" aria-hidden="true"></i>
+            Ritmo acumulado vs. presupuesto mensual
+          </h2>
+          <p class="ef-card-subtitle">
+            {% if monthly_budget %}
+            Gasto acumulado día a día frente al ritmo esperado del mes.
+            {% else %}
+            Gasto acumulado día a día; configura un presupuesto para ver la referencia.
+            {% endif %}
+          </p>
+        </div>
+        <div class="ef-chart-pace-meta">
+          <span class="ef-chart-pace-chip">
+            <i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i>
+            Hasta {{ reference_date|date:"d M" }}
+          </span>
+          {% if monthly_budget %}
+          <span class="ef-chart-pace-chip is-budget">
+            Presupuesto {{ monthly_budget|money:user_currency }}
+          </span>
+          {% else %}
+          <span class="ef-chart-pace-chip">Sin presupuesto configurado</span>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="ef-month-pace-chart-box">
+        <canvas
+          id="monthlyPaceChart"
+          role="img"
+          {% if monthly_budget %}
+          aria-label="Gasto acumulado del mes comparado con el ritmo esperado del presupuesto mensual"
+          {% else %}
+          aria-label="Gasto acumulado del mes hasta la fecha"
+          {% endif %}
+        ></canvas>
+      </div>
+    </article>
   </section>
 
 </div>
@@ -106,24 +149,45 @@
 
 {% block script %}
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+{{ monthly_accumulation_data|json_script:"monthlyAccumulationData" }}
 <script>
 (function () {
   'use strict';
 
-  // Harmonious violet / purple / indigo / orchid palette (zero clashing defaults)
-  const categoryColorMap = {
-    'Alimentación': '#8b5cf6',
-    'Transporte': '#6366f1',
-    'Entretenimiento': '#c084fc',
-    'Juegos': '#e879f9',
-    'Suscripciones': '#a855f7',
-    'Educación': '#7c3aed',
-    'Otro': '#64748b',
-  };
-  const fallbackPalette = ['#8b5cf6', '#a855f7', '#6366f1', '#c084fc', '#7c3aed', '#e879f9', '#64748b'];
+  // Botanical forest / sage / moss / lime palette aligned with design tokens
+  function getCategoryColors(labels) {
+    const isLight = document.documentElement.classList.contains('light-mode');
+    const lightMap = {
+      'Alimentación': '#173022',
+      'Transporte': '#2f6845',
+      'Entretenimiento': '#5a9440',
+      'Juegos': '#7bc116',
+      'Suscripciones': '#3b7a62',
+      'Educación': '#9eb84d',
+      'Otro': '#8a998e',
+    };
+    const darkMap = {
+      'Alimentación': '#84CC16',
+      'Transporte': '#4ADE80',
+      'Entretenimiento': '#A3E635',
+      'Juegos': '#BBF7D0',
+      'Suscripciones': '#34D399',
+      'Educación': '#BEF264',
+      'Otro': '#6E8275',
+    };
+    const fallbackLight = ['#173022', '#2f6845', '#7bc116', '#3b7a62', '#9eb84d', '#5a9440', '#8a998e'];
+    const fallbackDark = ['#84CC16', '#4ADE80', '#A3E635', '#34D399', '#BBF7D0', '#BEF264', '#6E8275'];
+    const map = isLight ? lightMap : darkMap;
+    const fallback = isLight ? fallbackLight : fallbackDark;
+    return labels.map(function (label, idx) {
+      return map[label] || fallback[idx % fallback.length];
+    });
+  }
 
   let categoryChartInstance = null;
   let monthlyChartInstance = null;
+  let monthlyPaceChartInstance = null;
+  let lastCategoryLabels = [];
 
   const curCode = document.body.dataset.currencyCode || 'CLP';
   const curDecimals = Number(document.body.dataset.currencyDecimals || '0');
@@ -155,23 +219,18 @@
     const isLight = document.documentElement.classList.contains('light-mode');
     return {
       isLight: isLight,
-      text: cssVar('--text-muted', '#847d9e'),
-      textPrimary: cssVar('--text-primary', '#f5f3ff'),
-      grid: isLight ? 'rgba(109, 40, 217, 0.08)' : 'rgba(167, 139, 250, 0.10)',
-      tooltipBg: isLight ? 'rgba(24, 19, 38, 0.94)' : 'rgba(18, 16, 29, 0.96)',
-      tooltipBorder: isLight ? 'rgba(124, 58, 237, 0.25)' : 'rgba(167, 139, 250, 0.28)',
-      barStart: isLight ? 'rgba(124, 58, 237, 0.92)' : 'rgba(168, 85, 247, 0.92)',
-      barEnd: isLight ? 'rgba(147, 51, 234, 0.35)' : 'rgba(124, 58, 237, 0.28)',
-      barHover: isLight ? '#6d28d9' : '#c084fc',
-      cutoutBorder: isLight ? '#ffffff' : '#12101d',
+      text: cssVar('--text-muted', isLight ? '#67776c' : '#A3B3A8'),
+      textPrimary: cssVar('--text-primary', isLight ? '#141d17' : '#F4F7F5'),
+      grid: isLight ? 'rgba(20, 38, 27, 0.08)' : 'rgba(255, 255, 255, 0.07)',
+      tooltipBg: isLight ? '#173022' : '#161C18',
+      tooltipBorder: isLight ? 'rgba(255, 255, 255, 0.14)' : 'rgba(163, 230, 53, 0.24)',
+      barFill: isLight ? '#1f3f2d' : '#4ADE80',
+      barHover: isLight ? '#7bc116' : '#A3E635',
+      paceLine: isLight ? '#1f3f2d' : '#84CC16',
+      paceFill: isLight ? 'rgba(31, 63, 45, 0.10)' : 'rgba(132, 204, 22, 0.14)',
+      budgetLine: isLight ? '#7bc116' : '#BEF264',
+      cutoutBorder: isLight ? '#ffffff' : '#121714',
     };
-  }
-
-  function buildBarGradient(ctx, theme) {
-    const gradient = ctx.createLinearGradient(0, 0, 0, 260);
-    gradient.addColorStop(0, theme.barStart);
-    gradient.addColorStop(1, theme.barEnd);
-    return gradient;
   }
 
   function renderCategoryLegend(labels, values, colors, total) {
@@ -227,9 +286,8 @@
         return;
       }
 
-      const colors = labels.map(function (label, idx) {
-        return categoryColorMap[label] || fallbackPalette[idx % fallbackPalette.length];
-      });
+      lastCategoryLabels = labels;
+      const colors = getCategoryColors(labels);
       document.getElementById('categoryTotalLabel').textContent = formatCompactCLP(total);
       renderCategoryLegend(labels, values, colors, total);
 
@@ -257,8 +315,8 @@
             legend: { display: false },
             tooltip: {
               backgroundColor: theme.tooltipBg,
-              titleColor: '#f5f3ff',
-              bodyColor: '#c5bfd9',
+              titleColor: '#f4f7f4',
+              bodyColor: '#b7c8bc',
               borderColor: theme.tooltipBorder,
               borderWidth: 1,
               padding: 10,
@@ -288,7 +346,7 @@
           datasets: [{
             label: 'Gastos',
             data: data.data || [],
-            backgroundColor: buildBarGradient(ctx, theme),
+            backgroundColor: theme.barFill,
             hoverBackgroundColor: theme.barHover,
             borderWidth: 0,
             borderRadius: { topLeft: 8, topRight: 8, bottomLeft: 2, bottomRight: 2 },
@@ -327,8 +385,8 @@
             legend: { display: false },
             tooltip: {
               backgroundColor: theme.tooltipBg,
-              titleColor: '#f5f3ff',
-              bodyColor: '#c5bfd9',
+              titleColor: '#f4f7f4',
+              bodyColor: '#b7c8bc',
               borderColor: theme.tooltipBorder,
               borderWidth: 1,
               padding: 10,
@@ -343,18 +401,124 @@
       });
     });
 
+  const monthlyAccumulationData = JSON.parse(
+    document.getElementById('monthlyAccumulationData').textContent
+  );
+  const paceTheme = getTheme();
+  const paceDatasets = [{
+    label: 'Gasto acumulado',
+    data: monthlyAccumulationData.cumulative_spending.map(Number),
+    borderColor: paceTheme.paceLine,
+    backgroundColor: paceTheme.paceFill,
+    borderWidth: 2.5,
+    pointRadius: 0,
+    pointHoverRadius: 4,
+    pointHoverBackgroundColor: paceTheme.paceLine,
+    pointHoverBorderColor: paceTheme.cutoutBorder,
+    tension: 0.28,
+    fill: true,
+  }];
+
+  if (monthlyAccumulationData.has_budget) {
+    paceDatasets.push({
+      label: 'Ritmo del presupuesto',
+      data: monthlyAccumulationData.expected_budget_pace.map(Number),
+      borderColor: paceTheme.budgetLine,
+      borderWidth: 1.8,
+      borderDash: [6, 5],
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      fill: false,
+      tension: 0,
+    });
+  }
+
+  const paceCtx = document.getElementById('monthlyPaceChart').getContext('2d');
+  monthlyPaceChartInstance = new Chart(paceCtx, {
+    type: 'line',
+    data: {
+      labels: monthlyAccumulationData.labels,
+      datasets: paceDatasets,
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      scales: {
+        y: {
+          beginAtZero: true,
+          border: { display: false },
+          grid: { color: paceTheme.grid },
+          ticks: {
+            color: paceTheme.text,
+            font: { size: 11 },
+            padding: 8,
+            callback: function (value) { return formatCompactCLP(value); },
+          },
+        },
+        x: {
+          border: { display: false },
+          grid: { display: false },
+          ticks: {
+            color: paceTheme.text,
+            font: { size: 11 },
+            maxRotation: 0,
+            autoSkip: true,
+            maxTicksLimit: 10,
+          },
+        },
+      },
+      plugins: {
+        legend: {
+          position: 'top',
+          align: 'start',
+          labels: {
+            color: paceTheme.text,
+            usePointStyle: true,
+            pointStyle: 'line',
+            boxWidth: 24,
+            padding: 18,
+          },
+        },
+        tooltip: {
+          backgroundColor: paceTheme.tooltipBg,
+          titleColor: '#f4f7f4',
+          bodyColor: '#b7c8bc',
+          borderColor: paceTheme.tooltipBorder,
+          borderWidth: 1,
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: false,
+          callbacks: {
+            title: function (items) {
+              return items.length ? 'Día ' + items[0].label : '';
+            },
+            label: function (context) {
+              return context.dataset.label + ': ' + formatCLP(context.parsed.y);
+            },
+          },
+        },
+      },
+    },
+  });
+
   // Dynamically re-theme charts on dark/light toggle
   window.addEventListener('expenseflow:themechange', function () {
     const theme = getTheme();
     if (categoryChartInstance) {
+      const updatedColors = getCategoryColors(lastCategoryLabels);
+      categoryChartInstance.data.datasets[0].backgroundColor = updatedColors;
       categoryChartInstance.data.datasets[0].borderColor = theme.cutoutBorder;
       categoryChartInstance.options.plugins.tooltip.backgroundColor = theme.tooltipBg;
       categoryChartInstance.options.plugins.tooltip.borderColor = theme.tooltipBorder;
       categoryChartInstance.update('none');
+      const dots = document.querySelectorAll('#categoryLegend .ef-legend-dot');
+      dots.forEach(function (dot, i) {
+        if (updatedColors[i]) dot.style.backgroundColor = updatedColors[i];
+      });
     }
     if (monthlyChartInstance) {
-      const ctx = monthlyChartInstance.ctx;
-      monthlyChartInstance.data.datasets[0].backgroundColor = buildBarGradient(ctx, theme);
+      monthlyChartInstance.data.datasets[0].backgroundColor = theme.barFill;
       monthlyChartInstance.data.datasets[0].hoverBackgroundColor = theme.barHover;
       monthlyChartInstance.options.scales.y.grid.color = theme.grid;
       monthlyChartInstance.options.scales.y.ticks.color = theme.text;
@@ -362,6 +526,23 @@
       monthlyChartInstance.options.plugins.tooltip.backgroundColor = theme.tooltipBg;
       monthlyChartInstance.options.plugins.tooltip.borderColor = theme.tooltipBorder;
       monthlyChartInstance.update('none');
+    }
+    if (monthlyPaceChartInstance) {
+      const paceDataset = monthlyPaceChartInstance.data.datasets[0];
+      paceDataset.borderColor = theme.paceLine;
+      paceDataset.backgroundColor = theme.paceFill;
+      paceDataset.pointHoverBackgroundColor = theme.paceLine;
+      paceDataset.pointHoverBorderColor = theme.cutoutBorder;
+      if (monthlyPaceChartInstance.data.datasets[1]) {
+        monthlyPaceChartInstance.data.datasets[1].borderColor = theme.budgetLine;
+      }
+      monthlyPaceChartInstance.options.scales.y.grid.color = theme.grid;
+      monthlyPaceChartInstance.options.scales.y.ticks.color = theme.text;
+      monthlyPaceChartInstance.options.scales.x.ticks.color = theme.text;
+      monthlyPaceChartInstance.options.plugins.legend.labels.color = theme.text;
+      monthlyPaceChartInstance.options.plugins.tooltip.backgroundColor = theme.tooltipBg;
+      monthlyPaceChartInstance.options.plugins.tooltip.borderColor = theme.tooltipBorder;
+      monthlyPaceChartInstance.update('none');
     }
   });
 })();

@@ -1,0 +1,254 @@
+/* ==========================================================================
+   ExpenseFlow — Forest Editorial Design Tokens
+   Isolated under [data-theme="forest"] with Light (default) & Dark modes.
+   Palette derived from deep forest green, bounded chartreuse/lime accents,
+   linen-white reading surfaces, and crisp charcoal ink.
+   ========================================================================== */
+
+:root,
+html[data-theme="forest"][data-mode="light"],
+html.light-mode {
+  /* Brand & Accent */
+  --ef-forest-950: #102118;
+  --ef-forest-900: #173022;
+  --ef-forest-800: #1f3f2d;
+  --ef-forest-700: #29523b;
+  --ef-forest-600: #35694c;
+  --ef-sage-400: #7f9a88;
+  --ef-sage-200: #d5dfd7;
+  --ef-sage-100: #eaf0eb;
+
+  --ef-lime-600: #5ea30d;
+  --ef-lime-500: #7bc116;
+  --ef-lime-400: #93d625;
+  --ef-lime-tint: rgba(123, 193, 22, 0.14);
+  --ef-lime-border: rgba(123, 193, 22, 0.34);
+  --ef-on-lime: #122117;
+
+  /* Surfaces & Canvas (Light Mode — Clean Linen & White) */
+  --bg-canvas: #f2f4f0;
+  --bg-surface: #ffffff;
+  --bg-surface-solid: #ffffff;
+  --bg-surface-elevated: #ffffff;
+  --bg-surface-hover: #f7f9f5;
+  --bg-subtle: #f3f6f1;
+  --bg-subtle-hover: #e9eee6;
+  --bg-input: #f6f8f4;
+  --bg-input-focus: #ffffff;
+
+  /* Structural Contrast Anchors (Rail & Featured Dark Panels) */
+  --bg-rail: #173022;
+  --rail-border: rgba(255, 255, 255, 0.08);
+  --rail-ink: rgba(235, 243, 237, 0.72);
+  --rail-ink-hover: #ffffff;
+  --rail-item-hover: rgba(255, 255, 255, 0.09);
+
+  --bg-anchor: #173022;
+  --bg-anchor-subtle: rgba(255, 255, 255, 0.07);
+  --bg-anchor-border: rgba(255, 255, 255, 0.11);
+  --anchor-ink: #f4f7f4;
+  --anchor-ink-muted: #b7c8bc;
+
+  --bg-topbar: rgba(242, 244, 240, 0.88);
+  --bg-nav: var(--bg-topbar);
+  --bg-bottom-nav: rgba(255, 255, 255, 0.94);
+
+  /* Ink & Hierarchy */
+  --text-primary: #141d17;
+  --text-secondary: #435248;
+  --text-muted: #5b6a60;
+  --text-on-accent: #122117;
+
+  /* Hairline Borders (no double borders) */
+  --border: rgba(20, 38, 27, 0.09);
+  --border-subtle: rgba(20, 38, 27, 0.06);
+  --border-strong: rgba(20, 38, 27, 0.18);
+
+  /* Primary Action Tokens */
+  --accent: #7bc116;
+  --accent-neon: #6bad10;
+  --accent-soft: #29523b;
+  --accent-tint: rgba(123, 193, 22, 0.14);
+  --accent-glow: rgba(123, 193, 22, 0.22);
+  --accent-gradient: #7bc116;
+  --accent-gradient-soft: #f2f7ec;
+
+  /* Semantic Status (calibrated for high contrast on white) */
+  --success: #167a47;
+  --success-bg: #e8f5ee;
+  --success-border: rgba(22, 122, 71, 0.22);
+
+  --warning: #9a6004;
+  --warning-bg: #fdf4e2;
+  --warning-border: rgba(154, 96, 4, 0.24);
+
+  --danger: #b42d2d;
+  --danger-bg: #fcebeb;
+  --danger-border: rgba(180, 45, 45, 0.22);
+
+  /* Anchor-surface status tints (for dark forest cards in light mode) */
+  --anchor-success: #8ce5a8;
+  --anchor-success-bg: rgba(140, 229, 168, 0.14);
+  --anchor-warning: #f7c96b;
+  --anchor-warning-bg: rgba(247, 201, 107, 0.14);
+  --anchor-danger: #f59a9a;
+  --anchor-danger-bg: rgba(245, 154, 154, 0.14);
+
+  /* Flat Minimal Elevation (no heavy diffuse glow) */
+  --shadow-card: 0 1px 2px rgba(16, 33, 24, 0.04), 0 6px 20px rgba(16, 33, 24, 0.035);
+  --shadow-elevated: 0 12px 32px rgba(16, 33, 24, 0.12), 0 2px 6px rgba(16, 33, 24, 0.05);
+  --shadow-neon: 0 2px 10px rgba(123, 193, 22, 0.26);
+  --focus-ring: 0 0 0 3px rgba(123, 193, 22, 0.34);
+
+  /* Radii Scale */
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 28px;
+  --radius-full: 9999px;
+
+  /* Spacing & Layout Scale */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+
+  --rail-width: 80px;
+  --rail-outer-gap: 16px;
+  --topbar-height: 64px;
+  --nav-height: 64px;
+  --container-max: 1320px;
+
+  /* Category Palette — Cohesive Botanical/Earth Greens & Neutrals */
+  --cat-food-bg: #edf5e4;
+  --cat-food-fg: #2c5a18;
+  --cat-transport-bg: #e6f1ee;
+  --cat-transport-fg: #1d5649;
+  --cat-entertainment-bg: #f1f0e6;
+  --cat-entertainment-fg: #5c5420;
+  --cat-games-bg: #e8f3eb;
+  --cat-games-fg: #1e5232;
+  --cat-subscriptions-bg: #e6eef0;
+  --cat-subscriptions-fg: #264f5a;
+  --cat-education-bg: #eff4e8;
+  --cat-education-fg: #3b5922;
+  --cat-other-bg: #eef1ee;
+  --cat-other-fg: #4b5a50;
+
+  /* Backwards-compatible aliases & overrides for legacy style.css tokens */
+  --bg-primary: var(--bg-canvas);
+  --bg-secondary: var(--bg-surface);
+  --bg-tertiary: var(--bg-subtle);
+  --accent-light: var(--accent-soft);
+  --surface-shadow: var(--shadow-card);
+  --glass-blur: blur(12px);
+  --body-bg: var(--bg-canvas);
+  --sidebar-bg: var(--bg-rail);
+  --text-main: var(--text-primary);
+  --text-soft: var(--text-secondary);
+  --panel: var(--bg-surface);
+  --panel-strong: var(--bg-surface-elevated);
+  --grid-pattern: transparent;
+}
+
+/* ==========================================================================
+   Dark Mode — Deep Black Canvas (#070908) + Luminous Lime/Green Accents
+   ========================================================================== */
+
+html[data-theme="forest"][data-mode="dark"],
+html:not(.light-mode) {
+  --bg-canvas: #070908;
+  --bg-surface: #121714;
+  --bg-surface-solid: #121714;
+  --bg-surface-elevated: #161C18;
+  --bg-surface-hover: #1A221D;
+  --bg-subtle: #161C18;
+  --bg-subtle-hover: #1E2621;
+  --bg-input: #0C0F0D;
+  --bg-input-focus: #121714;
+
+  --bg-rail: #0C0F0D;
+  --rail-border: rgba(163, 230, 53, 0.14);
+  --rail-ink: #A3B3A8;
+  --rail-ink-hover: #F4F7F5;
+  --rail-item-hover: #161C18;
+
+  --bg-anchor: #16291E;
+  --bg-anchor-subtle: rgba(244, 247, 245, 0.05);
+  --bg-anchor-border: rgba(163, 230, 53, 0.30);
+  --anchor-ink: #F4F7F5;
+  --anchor-ink-muted: #A3B3A8;
+
+  --bg-topbar: rgba(7, 9, 8, 0.92);
+  --bg-nav: var(--bg-topbar);
+  --bg-bottom-nav: rgba(12, 15, 13, 0.96);
+
+  --text-primary: #F4F7F5;
+  --text-secondary: #A3B3A8;
+  --text-muted: #84968A;
+  --text-on-accent: #070908;
+
+  --border: rgba(255, 255, 255, 0.08);
+  --border-subtle: rgba(255, 255, 255, 0.06);
+  --border-strong: rgba(163, 230, 53, 0.24);
+
+  --accent: #A3E635;
+  --accent-neon: #BEF264;
+  --accent-soft: #A3E635;
+  --accent-tint: rgba(163, 230, 53, 0.14);
+  --accent-glow: rgba(163, 230, 53, 0.22);
+  --accent-gradient: #A3E635;
+  --accent-gradient-soft: rgba(163, 230, 53, 0.08);
+
+  --success: #4ADE80;
+  --success-bg: rgba(74, 222, 128, 0.14);
+  --success-border: rgba(74, 222, 128, 0.28);
+
+  --warning: #FBBF24;
+  --warning-bg: rgba(251, 191, 36, 0.13);
+  --warning-border: rgba(251, 191, 36, 0.28);
+
+  --danger: #F87171;
+  --danger-bg: rgba(248, 113, 113, 0.13);
+  --danger-border: rgba(248, 113, 113, 0.28);
+
+  --anchor-success: #4ADE80;
+  --anchor-success-bg: rgba(74, 222, 128, 0.14);
+  --anchor-warning: #FBBF24;
+  --anchor-warning-bg: rgba(251, 191, 36, 0.14);
+  --anchor-danger: #F87171;
+  --anchor-danger-bg: rgba(248, 113, 113, 0.14);
+
+  --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45);
+  --shadow-elevated: 0 16px 40px rgba(0, 0, 0, 0.65);
+  --shadow-neon: 0 2px 12px rgba(163, 230, 53, 0.22);
+  --focus-ring: 0 0 0 3px rgba(163, 230, 53, 0.34);
+
+  --cat-food-bg: rgba(163, 230, 53, 0.14);
+  --cat-food-fg: #BEF264;
+  --cat-transport-bg: rgba(74, 222, 128, 0.14);
+  --cat-transport-fg: #86EFAC;
+  --cat-entertainment-bg: rgba(190, 242, 100, 0.12);
+  --cat-entertainment-fg: #D9F99D;
+  --cat-games-bg: rgba(52, 211, 153, 0.14);
+  --cat-games-fg: #A7F3D0;
+  --cat-subscriptions-bg: rgba(45, 212, 191, 0.13);
+  --cat-subscriptions-fg: #99F6E4;
+  --cat-education-bg: rgba(134, 239, 172, 0.14);
+  --cat-education-fg: #BBF7D0;
+  --cat-other-bg: rgba(163, 179, 168, 0.12);
+  --cat-other-fg: #C8D4CC;
+
+  /* Override legacy style.css tokens so zero blue/indigo bleeds through */
+  --body-bg: #070908;
+  --sidebar-bg: #0C0F0D;
+  --text-main: #F4F7F5;
+  --text-soft: #A3B3A8;
+  --panel: #121714;
+  --panel-strong: #161C18;
+  --grid-pattern: transparent;
+}

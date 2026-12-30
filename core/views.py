@@ -1,5 +1,5 @@
 from decimal import Decimal
-from datetime import timedelta
+from datetime import date, timedelta
 import json
 
 from django.contrib import messages
@@ -26,6 +26,7 @@ from .services.automation import apply_manual_contribution, sync_financial_autom
 from .services.categorizer import suggest_category as categorize_expense
 from .services import advance_recurring_expenses, ensure_recurring_defaults, build_report_filename, filter_expenses_for_report
 from .services.calendar import build_month_calendar
+from .services.charts import build_monthly_accumulation_series
 from .services.exporters import build_pdf_report, build_xlsx_report
 from .services.recurring import record_recurrence_action, suggest_monthly_recurrence
 from .services.projection import (
@@ -139,12 +140,33 @@ def index(request):
 def charts(request):
     _sync_recurring_expenses(request.user)
     expenses = Expense.objects.active().filter(user=request.user)
-    month_start = timezone.localdate().replace(day=1)
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+    budget = _get_user_budget(request.user)
+    monthly_budget = (
+        budget.monthly_budget
+        if budget and budget.monthly_budget > 0
+        else None
+    )
+    daily_totals = {
+        row["date"]: row["total"]
+        for row in expenses.filter(
+            date__gte=month_start,
+            date__lte=today,
+        ).values("date").annotate(total=Sum("amount")).order_by("date")
+    }
 
     data = {
         "total_expenses": expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00"),
         "total_this_month": expenses.filter(date__gte=month_start).aggregate(total=Sum("amount"))["total"] or Decimal("0.00"),
         "expense_count": expenses.count(),
+        "monthly_budget": monthly_budget,
+        "reference_date": today,
+        "monthly_accumulation_data": build_monthly_accumulation_series(
+            daily_totals,
+            monthly_budget,
+            today,
+        ),
     }
     return render(request, "core/charts.html", data)
 
@@ -464,18 +486,18 @@ def api_expenses_by_month(request):
     """Return JSON data for bar chart: expenses by month (last 12 months)."""
     expenses = Expense.objects.active().filter(user=request.user)
     today = timezone.localdate()
-    monthly_data = {}
+    month_labels = []
+    monthly_totals = []
     
-    # Calculate data for each month in the last 12 months
-    for i in range(11, -1, -1):
+    # Build labels oldest-first so the X axis always reads chronologically.
+    for months_ago in range(11, -1, -1):
         year = today.year
-        month = today.month - (11 - i)
-        
+        month = today.month - months_ago
         if month <= 0:
             month += 12
             year -= 1
         
-        month_date = today.replace(year=year, month=month, day=1)
+        month_date = date(year, month, 1)
         month_label = month_date.strftime('%b %Y')
         
         total = expenses.filter(
@@ -483,11 +505,12 @@ def api_expenses_by_month(request):
             date__month=month_date.month
         ).aggregate(total=Sum("amount"))["total"] or 0
         
-        monthly_data[month_label] = float(total)
+        month_labels.append(month_label)
+        monthly_totals.append(float(total))
     
     return JsonResponse({
-        "labels": list(monthly_data.keys()),
-        "data": list(monthly_data.values()),
+        "labels": month_labels,
+        "data": monthly_totals,
     })
 
 

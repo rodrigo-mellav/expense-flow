@@ -1,6 +1,7 @@
 from decimal import Decimal
-from datetime import date
+from datetime import date, datetime
 import json
+import re
 from pathlib import Path
 import tempfile
 from unittest.mock import Mock, patch
@@ -11,11 +12,12 @@ from django.contrib.auth.models import User
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.http import Http404, HttpResponse
+from django.template.loader import get_template
 from django.test import RequestFactory, TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
 
-from .models import Budget, Expense, RecurrenceAction, UserProfile
+from .models import Budget, Expense, RecurrenceAction, SavingGoal, UserProfile
 from .management.commands.seed_projection_history import SEED_DESCRIPTION
 from .services.categorizer import suggest_category
 from .services.recurring import (
@@ -28,7 +30,15 @@ from .services.projection import (
 	total_previous_month_to_date,
 )
 from .services.reports import filter_expenses_for_report
-from .views import expense_create, expense_detail, expense_calendar, index
+from .views import (
+	api_expenses_by_month,
+	charts,
+	expense_create,
+	expense_detail,
+	expense_calendar,
+	expense_list,
+	index,
+)
 
 
 class MonthProjectionTests(TestCase):
@@ -228,6 +238,77 @@ class MonthComparisonTests(TestCase):
 		)
 
 
+class MonthlyAccumulationChartTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="monthly-chart", password="test12345")
+
+	def create_expense(self, expense_date, amount):
+		return Expense.objects.create(
+			user=self.user,
+			title="Gasto para gráfico",
+			amount=Decimal(amount),
+			category=Expense.CATEGORY_OTHER,
+			date=expense_date,
+		)
+
+	def test_monthly_accumulation_uses_local_cutoff_and_budget_pace(self):
+		Budget.objects.create(user=self.user, monthly_budget=Decimal("3000.00"))
+		self.create_expense(date(2026, 6, 1), "100.25")
+		self.create_expense(date(2026, 6, 3), "10.25")
+		self.create_expense(date(2026, 6, 4), "900.00")
+
+		request = RequestFactory().get(reverse("charts"))
+		request.user = self.user
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 6, 3)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = charts(request)
+
+		self.assertEqual(response.status_code, 200)
+		context = render_view.call_args.args[2]
+		series = context["monthly_accumulation_data"]
+		self.assertEqual(series["labels"], ["01", "02", "03"])
+		self.assertEqual(
+			series["cumulative_spending"],
+			[Decimal("100.25"), Decimal("100.25"), Decimal("110.50")],
+		)
+		self.assertEqual(
+			series["expected_budget_pace"],
+			[Decimal("100"), Decimal("200"), Decimal("300")],
+		)
+		self.assertTrue(series["has_budget"])
+
+	def test_monthly_evolution_labels_are_chronological_across_year_boundary(self):
+		request = RequestFactory().get(reverse("api_expenses_by_month"))
+		request.user = self.user
+
+		with patch("core.views.timezone.localdate", return_value=date(2027, 1, 15)):
+			response = api_expenses_by_month(request)
+
+		labels = json.loads(response.content)["labels"]
+		months = [datetime.strptime(label, "%b %Y") for label in labels]
+		self.assertEqual(len(months), 12)
+		self.assertEqual(months, sorted(months))
+
+	def test_monthly_accumulation_without_budget_has_no_reference_line(self):
+		self.create_expense(date(2026, 6, 2), "50.00")
+		request = RequestFactory().get(reverse("charts"))
+		request.user = self.user
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 6, 3)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			charts(request)
+
+		series = render_view.call_args.args[2]["monthly_accumulation_data"]
+		self.assertFalse(series["has_budget"])
+		self.assertEqual(series["expected_budget_pace"], [None, None, None])
+
+
 class SeedProjectionHistoryCommandTests(TestCase):
 	def setUp(self):
 		self.user = User.objects.create_user(username="demo", password="test12345")
@@ -282,6 +363,264 @@ class SeedProjectionHistoryCommandTests(TestCase):
 		self.assertTrue(Expense.objects.filter(pk=unrelated_expense.pk).exists())
 		self.assertEqual(self.seeded_expenses(other_user).count(), 41)
 		self.assertEqual(self.user.budget.monthly_budget, Decimal("550000.00"))
+
+
+class ExpenseListFolderTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="expense-folders", password="test12345")
+
+	def create_expense(self, title, category, amount, day):
+		return Expense.objects.create(
+			user=self.user,
+			title=title,
+			amount=Decimal(amount),
+			category=category,
+			date=date(2026, 12, day),
+		)
+
+	def get_list_response(self, query=None):
+		request = RequestFactory().get(reverse("expense_list"), data=query or {})
+		request.user = self.user
+		request.resolver_match = resolve(request.path_info)
+
+		def render_template(request, template_name, context):
+			context.update(
+				{
+					"request": request,
+					"user": self.user,
+					"user_currency": UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP),
+					"messages": [],
+					"csrf_token": "test-token",
+				}
+			)
+			return HttpResponse(get_template(template_name).render(context))
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.render", side_effect=render_template),
+		):
+			return expense_list(request)
+
+	def test_search_expands_folder_and_shows_subtotal_and_remaining_rows_control(self):
+		for day in range(1, 7):
+			self.create_expense(
+				"Compra supermercado",
+				Expense.CATEGORY_FOOD,
+				"1000.00",
+				day,
+			)
+
+		response = self.get_list_response({"search": "supermercado"})
+
+		self.assertEqual(response.status_code, 200)
+		self.assertContains(response, 'id="expense-folder-food" open')
+		self.assertContains(response, "6 gastos")
+		self.assertContains(response, "$6.000")
+		self.assertContains(response, "Ver 1 gasto más")
+		self.assertContains(response, 'class="ef-row ef-expense-list-row is-overflow"')
+
+	def test_category_filter_expands_matching_folder_but_unfiltered_folders_start_closed(self):
+		self.create_expense("Compra de comida", Expense.CATEGORY_FOOD, "1200.00", 1)
+		self.create_expense("Viaje en metro", Expense.CATEGORY_TRANSPORT, "800.00", 2)
+
+		unfiltered_response = self.get_list_response()
+		self.assertContains(unfiltered_response, 'id="expense-folder-food">')
+		self.assertNotContains(unfiltered_response, 'id="expense-folder-food" open')
+
+		filtered_response = self.get_list_response({"category": Expense.CATEGORY_TRANSPORT})
+		self.assertContains(filtered_response, 'id="expense-folder-transport" open')
+
+
+class RecentExpenseGroupingTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="recent-groups", password="test12345")
+
+	def test_recent_expenses_render_in_category_groups_with_subtotals(self):
+		Expense.objects.create(
+			user=self.user,
+			title="Pan",
+			amount=Decimal("1500.00"),
+			category=Expense.CATEGORY_FOOD,
+			date=date(2026, 12, 29),
+		)
+		Expense.objects.create(
+			user=self.user,
+			title="Almuerzo",
+			amount=Decimal("3000.00"),
+			category=Expense.CATEGORY_FOOD,
+			date=date(2026, 12, 30),
+		)
+		Expense.objects.create(
+			user=self.user,
+			title="Metro",
+			amount=Decimal("700.00"),
+			category=Expense.CATEGORY_TRANSPORT,
+			date=date(2026, 12, 28),
+		)
+
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = self.user
+		request.resolver_match = resolve(request.path_info)
+
+		def render_template(request, template_name, context):
+			context.update(
+				{
+					"request": request,
+					"user": self.user,
+					"user_currency": UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP),
+					"messages": [],
+					"csrf_token": "test-token",
+				}
+			)
+			return HttpResponse(get_template(template_name).render(context))
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.render", side_effect=render_template),
+		):
+			response = index(request)
+
+		content = response.content.decode()
+		self.assertEqual(content.count('class="ef-recent-group"'), 2)
+		self.assertIn("Alimentación", content)
+		self.assertIn("2 gastos", content)
+		self.assertIn("$4.500", content)
+		self.assertIn("Transporte", content)
+		self.assertIn("Metro", content)
+
+
+class SavingGoalCarouselTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="goal-carousel", password="test12345")
+
+	def render_dashboard(self):
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = self.user
+		request.resolver_match = resolve(request.path_info)
+
+		def render_template(request, template_name, context):
+			context.update(
+				{
+					"request": request,
+					"user": self.user,
+					"user_currency": UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP),
+					"messages": [],
+					"csrf_token": "test-token",
+				}
+			)
+			return HttpResponse(get_template(template_name).render(context))
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.render", side_effect=render_template),
+		):
+			return index(request)
+
+	def test_multiple_goals_render_one_visible_slide_and_navigation(self):
+		for number in range(1, 4):
+			SavingGoal.objects.create(
+				user=self.user,
+				title=f"Meta {number}",
+				target_amount=Decimal("100000.00"),
+			)
+
+		response = self.render_dashboard()
+		content = response.content.decode()
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(content.count('class="ef-goal-item"'), 3)
+		self.assertNotRegex(content, r'data-goal-index="1"\s+hidden')
+		self.assertRegex(content, r'data-goal-index="2"\s+hidden')
+		self.assertRegex(content, r'data-goal-index="3"\s+hidden')
+		self.assertIn('class="ef-carousel-btn" data-carousel-previous', content)
+		self.assertIn('class="ef-carousel-btn" data-carousel-next', content)
+		self.assertIn("1 / 3", content)
+
+	def test_single_goal_does_not_render_carousel_controls(self):
+		SavingGoal.objects.create(
+			user=self.user,
+			title="Meta única",
+			target_amount=Decimal("100000.00"),
+		)
+
+		response = self.render_dashboard()
+		content = response.content.decode()
+
+		self.assertIn('data-goal-index="1"', content)
+		self.assertNotIn('class="ef-carousel-btn" data-carousel-previous', content)
+		self.assertNotIn('class="ef-carousel-btn" data-carousel-next', content)
+
+
+class UpcomingExpenseCarouselTests(TestCase):
+	def setUp(self):
+		self.user = User.objects.create_user(username="upcoming-carousel", password="test12345")
+
+	def create_expense(self, title, expense_date, recurring=False, next_occurrence=None):
+		return Expense.objects.create(
+			user=self.user,
+			title=title,
+			amount=Decimal("2500.00"),
+			category=Expense.CATEGORY_OTHER,
+			date=expense_date,
+			is_recurring=recurring,
+			recurrence_frequency=(
+				Expense.RECURRING_FREQUENCY_DAILY if recurring else ""
+			),
+			next_occurrence=next_occurrence,
+		)
+
+	def render_dashboard(self):
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = self.user
+		request.resolver_match = resolve(request.path_info)
+
+		def render_template(request, template_name, context):
+			context.update(
+				{
+					"request": request,
+					"user": self.user,
+					"user_currency": UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP),
+					"messages": [],
+					"csrf_token": "test-token",
+				}
+			)
+			return HttpResponse(get_template(template_name).render(context))
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.render", side_effect=render_template),
+		):
+			return index(request)
+
+	def test_upcoming_and_automatic_expenses_show_one_slide_with_navigation(self):
+		self.create_expense("Gasto futuro 1", date(2026, 12, 31))
+		self.create_expense("Gasto futuro 2", date(2027, 1, 1))
+		self.create_expense(
+			"Recurrente 1",
+			date(2026, 12, 1),
+			recurring=True,
+			next_occurrence=date(2026, 12, 31),
+		)
+		self.create_expense(
+			"Recurrente 2",
+			date(2026, 12, 1),
+			recurring=True,
+			next_occurrence=date(2027, 1, 1),
+		)
+
+		with patch("core.views.timezone.localdate", return_value=date(2026, 12, 30)):
+			response = self.render_dashboard()
+
+		content = response.content.decode()
+		slides = re.findall(r'<div\s+class="ef-row ef-upcoming-slide"[^>]*>', content)
+		self.assertEqual(len(slides), 4)
+		self.assertEqual(sum("hidden" in slide for slide in slides), 2)
+		self.assertEqual(content.count('class="ef-carousel-btn" data-carousel-previous'), 2)
+		self.assertEqual(content.count('class="ef-carousel-btn" data-carousel-next'), 2)
+		self.assertEqual(content.count("1 / 2"), 2)
 
 
 class ExpenseAccessTests(TestCase):

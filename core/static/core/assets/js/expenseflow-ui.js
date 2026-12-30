@@ -6,32 +6,48 @@
 
   function getSavedTheme() {
     try {
-      return localStorage.getItem(STORAGE_KEYS[0]) || localStorage.getItem(STORAGE_KEYS[1]) || 'dark';
+      var stored = localStorage.getItem(STORAGE_KEYS[0]) || localStorage.getItem(STORAGE_KEYS[1]);
+      if (stored === 'dark' || stored === 'light') {
+        return stored;
+      }
     } catch (e) {
-      return 'dark';
+      // Ignore storage access errors
     }
+    return 'light';
   }
 
   function applyTheme(theme) {
     var html = document.documentElement;
-    var isLight = theme === 'light';
+    var isLight = theme !== 'dark';
+    html.setAttribute('data-theme', 'forest');
+    html.setAttribute('data-mode', isLight ? 'light' : 'dark');
     html.classList.toggle('light-mode', isLight);
 
-    var icon = document.getElementById('themeIcon');
-    if (icon) {
+    var iconIds = ['themeIcon', 'railThemeIcon'];
+    iconIds.forEach(function (id) {
+      var icon = document.getElementById(id);
+      if (!icon) return;
       icon.classList.toggle('mdi-white-balance-sunny', isLight);
       icon.classList.toggle('mdi-moon-waning-crescent', !isLight);
+    });
+
+    var railLabel = document.getElementById('railThemeLabel');
+    if (railLabel) {
+      railLabel.textContent = isLight ? 'Modo oscuro' : 'Modo claro';
     }
 
-    var toggle = document.getElementById('themeToggle');
-    if (toggle) {
-      toggle.setAttribute('aria-pressed', String(isLight));
-      toggle.setAttribute('title', isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
-      toggle.setAttribute('aria-label', isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro');
-    }
+    var toggleIds = ['themeToggle', 'railThemeToggle'];
+    toggleIds.forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', String(!isLight));
+      var label = isLight ? 'Cambiar a modo oscuro' : 'Cambiar a modo claro';
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-label', label);
+    });
 
     try {
-      window.dispatchEvent(new CustomEvent('expenseflow:themechange', { detail: { theme: theme } }));
+      window.dispatchEvent(new CustomEvent('expenseflow:themechange', { detail: { theme: isLight ? 'light' : 'dark' } }));
     } catch (e) {
       // Ignore if CustomEvent unavailable
     }
@@ -77,6 +93,60 @@
     });
   }
 
+  function initDrawer() {
+    var rail = document.getElementById('efRail');
+    var toggle = document.getElementById('efDrawerToggle');
+    var closeBtn = document.getElementById('efDrawerClose');
+    var backdrop = document.getElementById('efDrawerBackdrop');
+    if (!rail || !toggle) return;
+
+    function setOpen(open) {
+      rail.classList.toggle('is-open', open);
+      if (backdrop) backdrop.classList.toggle('show', open);
+      toggle.setAttribute('aria-expanded', String(open));
+      document.body.classList.toggle('ef-modal-open', open);
+    }
+
+    toggle.addEventListener('click', function (event) {
+      event.stopPropagation();
+      setOpen(!rail.classList.contains('is-open'));
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', function () {
+        setOpen(false);
+        toggle.focus();
+      });
+    }
+
+    if (backdrop) {
+      backdrop.addEventListener('click', function () {
+        setOpen(false);
+      });
+    }
+
+    rail.querySelectorAll('a.ef-rail-link').forEach(function (link) {
+      link.addEventListener('click', function () {
+        if (window.innerWidth < 992) {
+          setOpen(false);
+        }
+      });
+    });
+
+    document.addEventListener('keydown', function (event) {
+      if (event.key === 'Escape' && rail.classList.contains('is-open')) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+
+    window.addEventListener('resize', function () {
+      if (window.innerWidth >= 992 && rail.classList.contains('is-open')) {
+        setOpen(false);
+      }
+    });
+  }
+
   function initUndoToasts() {
     document.querySelectorAll('[data-recurrence-undo-toast]').forEach(function (toast) {
       var countdown = toast.querySelector('[data-recurrence-undo-countdown]');
@@ -112,12 +182,11 @@
 
   function initThemeToggle() {
     applyTheme(getSavedTheme());
-    var toggle = document.getElementById('themeToggle');
-    if (!toggle) return;
 
-    toggle.addEventListener('click', function (event) {
+    function handleToggle(event) {
       event.preventDefault();
-      var nextTheme = document.documentElement.classList.contains('light-mode') ? 'dark' : 'light';
+      var currentlyLight = document.documentElement.classList.contains('light-mode');
+      var nextTheme = currentlyLight ? 'dark' : 'light';
       try {
         localStorage.setItem(STORAGE_KEYS[0], nextTheme);
         localStorage.setItem(STORAGE_KEYS[1], nextTheme);
@@ -125,12 +194,18 @@
         // Ignore storage errors
       }
       applyTheme(nextTheme);
+    }
+
+    ['themeToggle', 'railThemeToggle'].forEach(function (id) {
+      var btn = document.getElementById(id);
+      if (btn) btn.addEventListener('click', handleToggle);
     });
   }
 
   document.addEventListener('DOMContentLoaded', function () {
     initThemeToggle();
     initDropdowns();
+    initDrawer();
     initUndoToasts();
   });
 })();

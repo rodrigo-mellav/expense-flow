@@ -6,15 +6,15 @@
 {% block contenido %}
 <div class="ef-stack">
 
-  <!-- Compact Header -->
-  <header class="ef-page-header mb-0">
+  <!-- Deep Forest Greeting Anchor -->
+  <header class="ef-hero-anchor ef-page-hero">
     <div class="ef-page-header-text">
       <span class="ef-eyebrow">Resumen financiero</span>
-      <h1 class="ef-page-title">Hola, {{ user.first_name|default:user.username }}</h1>
-      <p class="ef-page-subtitle">Tu actividad, presupuesto mensual y metas en un vistazo.</p>
+      <h1 class="ef-hero-anchor-title">Hola, {{ user.first_name|default:user.username }}</h1>
+      <p class="ef-hero-anchor-sub">Tu actividad, presupuesto mensual y metas en un vistazo.</p>
     </div>
-    <div class="ef-page-actions">
-      <a href="{% url 'budget_edit' %}" class="ef-btn ef-btn-ghost ef-btn-sm">
+    <div class="ef-hero-anchor-actions">
+      <a href="{% url 'budget_edit' %}" class="ef-btn ef-btn-anchor-ghost ef-btn-sm">
         <i class="mdi mdi-tune" aria-hidden="true"></i>
         <span>Presupuesto</span>
       </a>
@@ -73,8 +73,8 @@
     </article>
   </section>
 
-  <!-- Budget & Saving Goals -->
-  <section class="ef-grid ef-grid-2" aria-label="Presupuesto y metas">
+  <!-- Budget & Saving Goals (Asymmetric Bento Row) -->
+  <section class="ef-grid ef-grid-2-uneven ef-grid-stretch" aria-label="Presupuesto y metas">
     <!-- Monthly Budget -->
     <article class="ef-card ef-card-pad">
       <div class="ef-card-head">
@@ -126,7 +126,7 @@
     </article>
 
     <!-- Saving Goals -->
-    <article class="ef-card ef-card-pad">
+    <article class="ef-card ef-card-pad" data-dashboard-carousel>
       <div class="ef-card-head">
         <div>
           <h2 class="ef-card-title">
@@ -134,15 +134,37 @@
             Metas de ahorro
           </h2>
         </div>
-        <a href="{% url 'saving_goal_create' %}" class="ef-btn ef-btn-soft ef-btn-sm">
-          <i class="mdi mdi-plus" aria-hidden="true"></i>
-          <span>Meta</span>
-        </a>
+        <div class="ef-goal-card-actions">
+          {% if saving_goals|length > 1 %}
+          <div class="ef-carousel-controls" role="group" aria-label="Navegar metas de ahorro">
+            <span class="ef-carousel-count tabular-nums" data-carousel-counter aria-live="polite">1 / {{ saving_goals|length }}</span>
+            <button type="button" class="ef-carousel-btn" data-carousel-previous aria-label="Meta anterior">
+              <i class="mdi mdi-chevron-left" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="ef-carousel-btn" data-carousel-next aria-label="Meta siguiente">
+              <i class="mdi mdi-chevron-right" aria-hidden="true"></i>
+            </button>
+          </div>
+          {% endif %}
+          <a href="{% url 'saving_goal_create' %}" class="ef-btn ef-btn-soft ef-btn-sm">
+            <i class="mdi mdi-plus" aria-hidden="true"></i>
+            <span>Meta</span>
+          </a>
+        </div>
       </div>
 
       {% if saving_goals %}
-        {% for goal in saving_goals|slice:":2" %}
-        <div class="ef-goal-item">
+        <div class="ef-goal-carousel" role="region" aria-roledescription="carrusel" aria-label="Metas de ahorro">
+        {% for goal in saving_goals %}
+        <div
+          class="ef-goal-item"
+          data-carousel-slide
+          data-goal-index="{{ forloop.counter }}"
+          {% if not forloop.first %}hidden{% endif %}
+          role="group"
+          aria-roledescription="diapositiva"
+          aria-label="Meta {{ forloop.counter }} de {{ saving_goals|length }}"
+        >
           <div class="ef-goal-top">
             <div class="ef-goal-name">
               <span class="ef-goal-emoji" aria-hidden="true">{{ goal.emoji }}</span>
@@ -183,6 +205,7 @@
           </div>
         </div>
         {% endfor %}
+        </div>
 
         {% if saving_goals|length > 2 %}
         <div class="mt-3 text-center">
@@ -203,22 +226,127 @@
     </article>
   </section>
 
+  <section aria-label="Proyección de fin de mes">
+    <article class="ef-card ef-card-pad ef-projection-summary is-{{ month_projection.status }}">
+      <div class="ef-proj-head">
+        <div class="ef-proj-title-group">
+          <h2 class="ef-card-title">
+            <i class="mdi mdi-chart-timeline-variant" aria-hidden="true"></i>
+            Proyección de fin de mes
+          </h2>
+          <span class="ef-proj-date" title="Fecha local de referencia">{{ reference_date|date:"j M" }}</span>
+        </div>
+
+        {% if month_projection.status == 'success' %}
+        <span class="ef-pill ef-pill-success">Dentro del presupuesto</span>
+        {% elif month_projection.status == 'warning' %}
+        <span class="ef-pill ef-pill-warning">Ritmo sobre presupuesto</span>
+        {% elif month_projection.status == 'danger' %}
+        <span class="ef-pill ef-pill-danger">Presupuesto excedido</span>
+        {% else %}
+        <span class="ef-pill ef-pill-neutral">Sin presupuesto</span>
+        {% endif %}
+      </div>
+
+      <div class="ef-proj-hero">
+        <div class="ef-proj-main">
+          <span class="ef-proj-kicker">Cierre estimado</span>
+          <strong class="ef-proj-value tabular-nums">{{ month_projection.projected_total|money:user_currency }}</strong>
+        </div>
+
+        <div class="ef-proj-compare" aria-label="Comparación con el mes anterior">
+          <div class="ef-proj-compare-nums tabular-nums">
+            <span class="ef-proj-compare-current">{{ month_comparison.current_total|money:user_currency }}</span>
+            <span class="ef-proj-compare-sep">vs</span>
+            <span class="ef-proj-compare-prev">{{ month_comparison.previous_total|money:user_currency }}</span>
+            <small>al día {{ previous_month_cutoff_day }}</small>
+          </div>
+
+          <p class="ef-proj-delta">
+            {% if month_comparison.previous_total == 0 %}
+              Sin datos del mes anterior para comparar
+            {% elif month_comparison.status == 'success' %}
+              <i class="mdi mdi-trending-down" aria-hidden="true"></i>
+              {{ month_comparison.percentage_saved|floatformat:1 }}% menos que el mes anterior
+            {% elif month_comparison.status == 'warning' %}
+              <i class="mdi mdi-trending-up" aria-hidden="true"></i>
+              {{ month_comparison.percentage_saved|cut:"-"|floatformat:1 }}% más que el mes anterior
+            {% else %}
+              Igual ritmo que el mes anterior
+            {% endif %}
+          </p>
+        </div>
+      </div>
+
+      {% if month_comparison.previous_total > 0 %}
+      <meter
+        class="ef-projection-ratio"
+        min="0"
+        max="{{ month_comparison.previous_total }}"
+        value="{{ month_comparison.current_total }}"
+        aria-label="Proporción del gasto de este mes respecto al mes anterior"
+      ></meter>
+      {% endif %}
+
+      <div class="ef-proj-metrics">
+        <div class="ef-proj-metric">
+          <span>Promedio diario</span>
+          <strong class="tabular-nums">{{ month_projection.daily_average|money:user_currency }}</strong>
+        </div>
+        <div class="ef-proj-metric">
+          <span>Días restantes</span>
+          <strong class="tabular-nums">{{ month_projection.days_remaining }} día{{ month_projection.days_remaining|pluralize }}</strong>
+        </div>
+        <div class="ef-proj-metric">
+          <span>Tope diario restante</span>
+          <strong class="tabular-nums">
+            {% if month_projection.suggested_daily_spend is not None %}
+              {{ month_projection.suggested_daily_spend|money:user_currency }}
+            {% else %}
+              —
+            {% endif %}
+          </strong>
+        </div>
+      </div>
+    </article>
+  </section>
+
   <!-- Próximos gastos y gastos automáticos -->
   {% if upcoming_fixed_expenses or upcoming_recurring_templates %}
   <section class="ef-grid ef-grid-2 ef-grid-stretch" aria-label="Próximos movimientos">
-    <article class="ef-card ef-card-pad ef-card-balanced">
+    <article class="ef-card ef-card-pad ef-card-balanced" data-dashboard-carousel>
       <div class="ef-card-head">
         <h2 class="ef-card-title">
           <i class="mdi mdi-calendar-clock" aria-hidden="true"></i>
           Próximos gastos
         </h2>
+        {% if upcoming_fixed_expenses|length > 1 %}
+        <div class="ef-carousel-controls" role="group" aria-label="Navegar próximos gastos">
+          <span class="ef-carousel-count tabular-nums" data-carousel-counter aria-live="polite">1 / {{ upcoming_fixed_expenses|length }}</span>
+          <button type="button" class="ef-carousel-btn" data-carousel-previous aria-label="Gasto próximo anterior">
+            <i class="mdi mdi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="ef-carousel-btn" data-carousel-next aria-label="Gasto próximo siguiente">
+            <i class="mdi mdi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        {% else %}
         <span class="ef-pill ef-pill-neutral">Programados</span>
+        {% endif %}
       </div>
 
       {% if upcoming_fixed_expenses %}
       <div class="ef-list ef-list-spacious">
         {% for expense in upcoming_fixed_expenses %}
-        <div class="ef-row">
+        <div
+          class="ef-row ef-upcoming-slide"
+          data-carousel-slide
+          data-carousel-index="{{ forloop.counter }}"
+          {% if not forloop.first %}hidden{% endif %}
+          role="group"
+          aria-roledescription="diapositiva"
+          aria-label="Gasto {{ forloop.counter }} de {{ upcoming_fixed_expenses|length }}"
+        >
           <span class="ef-cat-tile" data-cat="{{ expense.category }}" aria-hidden="true">
             {% if expense.category == 'food' %}🍔{% elif expense.category == 'transport' %}🚌{% elif expense.category == 'entertainment' %}🎬{% elif expense.category == 'games' %}🎮{% elif expense.category == 'subscriptions' %}💳{% elif expense.category == 'education' %}📚{% else %}🗂️{% endif %}
           </span>
@@ -240,18 +368,37 @@
       {% endif %}
     </article>
 
-    <article class="ef-card ef-card-pad ef-card-balanced">
+    <article class="ef-card ef-card-pad ef-card-balanced" data-dashboard-carousel>
       <div class="ef-card-head">
         <h2 class="ef-card-title">
           <i class="mdi mdi-autorenew" aria-hidden="true"></i>
           Gastos automáticos
         </h2>
+        {% if upcoming_recurring_templates|length > 1 %}
+        <div class="ef-carousel-controls" role="group" aria-label="Navegar gastos automáticos">
+          <span class="ef-carousel-count tabular-nums" data-carousel-counter aria-live="polite">1 / {{ upcoming_recurring_templates|length }}</span>
+          <button type="button" class="ef-carousel-btn" data-carousel-previous aria-label="Gasto automático anterior">
+            <i class="mdi mdi-chevron-left" aria-hidden="true"></i>
+          </button>
+          <button type="button" class="ef-carousel-btn" data-carousel-next aria-label="Gasto automático siguiente">
+            <i class="mdi mdi-chevron-right" aria-hidden="true"></i>
+          </button>
+        </div>
+        {% endif %}
       </div>
 
       {% if upcoming_recurring_templates %}
       <div class="ef-list ef-list-spacious">
         {% for expense in upcoming_recurring_templates %}
-        <div class="ef-row">
+        <div
+          class="ef-row ef-upcoming-slide"
+          data-carousel-slide
+          data-carousel-index="{{ forloop.counter }}"
+          {% if not forloop.first %}hidden{% endif %}
+          role="group"
+          aria-roledescription="diapositiva"
+          aria-label="Gasto automático {{ forloop.counter }} de {{ upcoming_recurring_templates|length }}"
+        >
           <span class="ef-cat-tile" data-cat="{{ expense.category }}" aria-hidden="true">
             {% if expense.category == 'food' %}🍔{% elif expense.category == 'transport' %}🚌{% elif expense.category == 'entertainment' %}🎬{% elif expense.category == 'games' %}🎮{% elif expense.category == 'subscriptions' %}💳{% elif expense.category == 'education' %}📚{% else %}🗂️{% endif %}
           </span>
@@ -289,30 +436,46 @@
     </div>
 
     {% if latest_expenses %}
-    <div class="ef-list ef-list-compact">
-      {% for expense in latest_expenses %}
-      <a href="{% url 'expense_detail' expense.id %}" class="ef-row" style="text-decoration:none;">
-        <span class="ef-cat-tile" data-cat="{{ expense.category }}" aria-hidden="true">
-          {% if expense.category == 'food' %}🍔{% elif expense.category == 'transport' %}🚌{% elif expense.category == 'entertainment' %}🎬{% elif expense.category == 'games' %}🎮{% elif expense.category == 'subscriptions' %}💳{% elif expense.category == 'education' %}📚{% else %}🗂️{% endif %}
-        </span>
-        <div class="ef-row-main">
-          <div class="ef-row-title-line">
-            <span class="ef-row-title">{{ expense.title }}</span>
-            {% if expense.is_recurring_expense %}
-            <span class="ef-pill ef-pill-accent">{{ expense.recurrence_frequency_label|default:"Recurrente" }}</span>
-            {% endif %}
+    {% regroup latest_expenses|dictsort:"category" by get_category_display as recent_expense_categories %}
+    <div class="ef-recent-groups">
+      {% for recent_category in recent_expense_categories %}
+      {% with category_example=recent_category.list.0 category_total=recent_category.list|sum_expense_amount %}
+      <section class="ef-recent-group" aria-label="{{ recent_category.grouper }}">
+        <div class="ef-recent-group-head">
+          <span class="ef-cat-tile" data-cat="{{ category_example.category }}" aria-hidden="true">
+            {% if category_example.category == 'food' %}🍔{% elif category_example.category == 'transport' %}🚌{% elif category_example.category == 'entertainment' %}🎬{% elif category_example.category == 'games' %}🎮{% elif category_example.category == 'subscriptions' %}💳{% elif category_example.category == 'education' %}📚{% else %}🗂️{% endif %}
+          </span>
+          <div class="ef-recent-group-label">
+            <strong>{{ recent_category.grouper }}</strong>
+            <small>{{ recent_category.list|length }} gasto{{ recent_category.list|length|pluralize }}</small>
           </div>
-          <div class="ef-row-meta">
-            <span>{{ expense.get_category_display }}</span>
-            <span>·</span>
-            <span>{{ expense.date|date:"d/m/Y" }}</span>
+          <div class="ef-recent-group-total">
+            <small>Suma en esta lista</small>
+            <strong class="tabular-nums">{{ category_total|money:user_currency }}</strong>
           </div>
         </div>
-        <div class="ef-row-right">
-          <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
-          <i class="mdi mdi-chevron-right text-muted" aria-hidden="true"></i>
+
+        <div class="ef-recent-group-rows">
+          {% for expense in recent_category.list %}
+          <a href="{% url 'expense_detail' expense.id %}" class="ef-row ef-recent-expense-row">
+            <div class="ef-row-main">
+              <div class="ef-row-title-line">
+                <span class="ef-row-title">{{ expense.title }}</span>
+                {% if expense.is_recurring_expense %}
+                <span class="ef-pill ef-pill-accent">{{ expense.recurrence_frequency_label|default:"Recurrente" }}</span>
+                {% endif %}
+              </div>
+              <div class="ef-row-meta">{{ expense.date|date:"d/m/Y" }}</div>
+            </div>
+            <div class="ef-row-right">
+              <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
+              <i class="mdi mdi-chevron-right text-muted" aria-hidden="true"></i>
+            </div>
+          </a>
+          {% endfor %}
         </div>
-      </a>
+      </section>
+      {% endwith %}
       {% endfor %}
     </div>
     {% else %}
@@ -325,105 +488,40 @@
     {% endif %}
   </section>
 
-  <section aria-label="Proyección de fin de mes">
-    <article class="ef-card ef-card-pad ef-projection-card is-{{ month_projection.status }}">
-      <div class="ef-card-head">
-        <div>
-          <h2 class="ef-card-title">
-            <i class="mdi mdi-chart-timeline-variant" aria-hidden="true"></i>
-            Proyección de fin de mes
-          </h2>
-          <p class="ef-card-subtitle">Ritmo y cierre estimado</p>
-        </div>
-        <div class="ef-projection-header-chips">
-          {% if month_projection.status == 'success' %}
-          <span class="ef-pill ef-pill-success">Dentro del presupuesto</span>
-          {% elif month_projection.status == 'warning' %}
-          <span class="ef-pill ef-pill-warning">Ritmo sobre presupuesto</span>
-          {% elif month_projection.status == 'danger' %}
-          <span class="ef-pill ef-pill-danger">Presupuesto excedido</span>
-          {% else %}
-          <span class="ef-pill ef-pill-neutral">Sin presupuesto</span>
-          {% endif %}
-          <span class="ef-projection-date-chip" title="Fecha local de referencia">
-            <i class="mdi mdi-calendar-month-outline" aria-hidden="true"></i>
-            {{ reference_date|date:"j M" }}
-          </span>
-        </div>
-      </div>
-
-      <div class="ef-projection-comparison" aria-label="Comparación con el mes anterior">
-        <div class="ef-projection-period">
-          <span>Este mes</span>
-          <small>Hasta el día {{ reference_date|date:"j" }}</small>
-          <strong>{{ month_comparison.current_total|money:user_currency }}</strong>
-        </div>
-        <div class="ef-projection-period">
-          <span>Mes anterior</span>
-          <small>Hasta el día {{ previous_month_cutoff_day }}</small>
-          <strong>{{ month_comparison.previous_total|money:user_currency }}</strong>
-        </div>
-        {% if month_comparison.previous_total > 0 %}
-        <meter
-          class="ef-projection-ratio"
-          min="0"
-          max="{{ month_comparison.previous_total }}"
-          value="{{ month_comparison.current_total }}"
-          aria-label="Proporción del gasto de este mes respecto al mes anterior"
-        ></meter>
-        {% endif %}
-        <p class="ef-projection-comparison-caption">
-          {% if month_comparison.previous_total == 0 %}
-            Sin gastos el mes pasado en este periodo para comparar
-          {% elif month_comparison.status == 'success' %}
-            Gastaste {{ month_comparison.percentage_saved|floatformat:1 }}% menos que el mes anterior
-          {% elif month_comparison.status == 'warning' %}
-            Gastaste {{ month_comparison.percentage_saved|cut:"-"|floatformat:1 }}% más que el mes anterior
-          {% else %}
-            Gasto igual que el mes anterior
-          {% endif %}
-        </p>
-      </div>
-
-      <div class="ef-projection-grid">
-        <div class="ef-projection-stat is-primary">
-          <div class="ef-projection-stat-heading">
-            <i class="mdi mdi-chart-line" aria-hidden="true"></i>
-            <span>Gasto estimado fin de mes</span>
-          </div>
-          <strong>{{ month_projection.projected_total|money:user_currency }}</strong>
-        </div>
-        <div class="ef-projection-stat">
-          <div class="ef-projection-stat-heading">
-            <i class="mdi mdi-calendar-today" aria-hidden="true"></i>
-            <span>Promedio diario</span>
-          </div>
-          <strong>{{ month_projection.daily_average|money:user_currency }}</strong>
-        </div>
-        <div class="ef-projection-stat">
-          <div class="ef-projection-stat-heading">
-            <i class="mdi mdi-calendar-clock-outline" aria-hidden="true"></i>
-            <span>Días restantes</span>
-          </div>
-          <strong>{{ month_projection.days_remaining }} día{{ month_projection.days_remaining|pluralize }}</strong>
-        </div>
-        <div class="ef-projection-stat">
-          <div class="ef-projection-stat-heading">
-            <i class="mdi mdi-wallet-outline" aria-hidden="true"></i>
-            <span>Tope diario restante</span>
-          </div>
-          <strong>
-            {% if month_projection.suggested_daily_spend is not None %}
-              {{ month_projection.suggested_daily_spend|money:user_currency }}
-            {% else %}
-              —
-            {% endif %}
-          </strong>
-        </div>
-      </div>
-
-    </article>
-  </section>
-
 </div>
 {% endblock contenido %}
+
+{% block script %}
+<script>
+  (function () {
+    document.querySelectorAll('[data-dashboard-carousel]').forEach(function (carousel) {
+      const slides = Array.from(carousel.querySelectorAll('[data-carousel-slide]'));
+      const previousButton = carousel.querySelector('[data-carousel-previous]');
+      const nextButton = carousel.querySelector('[data-carousel-next]');
+      const counter = carousel.querySelector('[data-carousel-counter]');
+      if (slides.length < 2 || !previousButton || !nextButton) return;
+
+      let activeIndex = slides.findIndex(function (slide) {
+        return !slide.hidden;
+      });
+      if (activeIndex < 0) activeIndex = 0;
+
+      function showSlide(index) {
+        slides[activeIndex].hidden = true;
+        activeIndex = (index + slides.length) % slides.length;
+        slides[activeIndex].hidden = false;
+        if (counter) {
+          counter.textContent = (activeIndex + 1) + ' / ' + slides.length;
+        }
+      }
+
+      previousButton.addEventListener('click', function () {
+        showSlide(activeIndex - 1);
+      });
+      nextButton.addEventListener('click', function () {
+        showSlide(activeIndex + 1);
+      });
+    });
+  })();
+</script>
+{% endblock script %}

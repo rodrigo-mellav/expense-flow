@@ -73,3 +73,9 @@ def money_raw(value, currency_meta=None):
     if decimals == 0:
         return str(int(amount.quantize(Decimal("1"), rounding=ROUND_HALF_UP)))
     return f"{amount.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):.2f}"
+
+
+@register.filter
+def sum_expense_amount(expenses):
+    """Sum expense amounts without converting away their Decimal precision."""
+    return sum((expense.amount for expense in expenses), Decimal("0.00"))

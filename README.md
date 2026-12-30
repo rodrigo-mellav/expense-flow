@@ -7,17 +7,19 @@ ExpenseFlow es una herramienta de gestión financiera basada en Django diseñada
 ## Características
 
 - **Seguimiento de Gastos**: Registra y categoriza gastos con descripciones detalladas; al crear uno, la fecha se precarga con la fecha local de Django y sigue siendo editable
-- **Análisis del Panel**: Visualiza resumen de gastos, tendencias mensuales y desglose por categorías de un vistazo
+- **Panel Financiero**: Resume gastos, presupuesto, metas y movimientos próximos; incluye una proyección de cierre que compara el mes actual con el anterior hasta el mismo día
+- **Gastos Recientes por Categoría**: Agrupa los últimos movimientos por tipo y muestra cantidad y subtotal del grupo
+- **Carruseles del Panel**: Metas de ahorro, próximos gastos y gastos automáticos muestran un elemento a la vez; las flechas aparecen cuando hay varios
 - **Sugerencias de Categoría**: Recomienda categorías con un modelo scikit-learn por usuario y reglas en español como respaldo; respeta la selección manual
 - **Gastos Recurrentes**: Genera ocurrencias faltantes de forma idempotente y sugiere recurrencia mensual para suscripciones y servicios básicos
 - **Gestión de Recurrencias**: Permite omitir una ocurrencia o cancelar desde el mes seleccionado, conservando el historial y ofreciendo una opción breve para deshacer
 - **Gestión de Presupuesto**: Establece presupuestos mensuales y monitorea el progreso de gastos contra tus objetivos
 - **Metas de Ahorro**: Crea y rastrea objetivos de ahorro personalizados con visualización de progreso
-- **Organización por Categorías**: Organiza gastos en categorías predefinidas (Alimentación, Transporte, Entretenimiento, Juegos, Suscripciones, Educación, Otros)
-- **Gráficos y Visualizaciones**: Gráficos interactivos que muestran distribución de gastos y tendencias históricas
+- **Organización por Categorías**: La vista de gastos agrupa los movimientos en carpetas desplegables; las categorías coincidentes se expanden al buscar o filtrar
+- **Gráficos y Visualizaciones**: Incluye distribución por categoría, evolución de los últimos 12 meses y ritmo acumulado diario frente al ritmo lineal del presupuesto
 - **Reportes**: Filtra gastos y descárgalos en PDF o XLSX
 - **Autenticación de Usuarios**: Sistema seguro de registro e inicio de sesión
-- **Diseño Responsivo**: Funciona perfectamente en dispositivos de escritorio, tablet y móviles
+- **Diseño Responsivo**: Interfaz bento adaptable a móviles y escritorio, con un encabezado hero compartido en el Panel y las vistas secundarias
 - **Tema Oscuro/Claro**: Cambia entre modos oscuro y claro para una visualización cómoda
 - **Persistencia de Datos**: SQLite3 para almacenamiento local
 
@@ -83,17 +85,38 @@ Para ejecutar toda la suite en Windows:
 .\.venv\Scripts\python.exe manage.py test
 ```
 
+## Arquitectura
+
+El proyecto conserva una separación ligera por responsabilidades:
+
+1. `core/urls.py` dirige las solicitudes a las vistas de `core/views.py`.
+2. Las vistas autentican la solicitud, consultan los modelos y preparan el contexto de las plantillas.
+3. `core/services/` contiene cálculos y procesos reutilizables que no necesitan persistirse como modelos.
+4. `core/templates/core/` presenta los datos; `core/static/core/assets/` contiene estilos y JavaScript.
+
+Servicios destacados:
+
+- `projection.py`: funciones puras con `Decimal` para proyección de fin de mes, comparación contra el mes anterior y corte de fechas en meses más cortos.
+- `charts.py`: construye la serie diaria acumulada y el ritmo lineal esperado del presupuesto. La vista excluye gastos posteriores a la fecha local antes de generar la serie y la entrega al template mediante `json_script`; no requiere un endpoint ni una tabla adicional.
+- `recurring.py`, `calendar.py`, `categorizer.py`, `reports.py` y `exporters.py`: concentran respectivamente la generación de recurrencias, los datos del calendario, la sugerencia de categoría y la preparación/exportación de reportes.
+- `core/management/commands/seed_projection_history.py`: carga datos de ejemplo de forma idempotente para probar la proyección, aislados por usuario.
+
+El encabezado compartido `ef-page-hero` y los carruseles del Panel se implementan en las plantillas y `redesign.css`. El JavaScript del Panel inicializa el mismo carrusel para metas y movimientos próximos; Chart.js dibuja los gráficos y actualiza sus colores al cambiar entre tema claro y oscuro.
+
 ## Uso
 
 ### Panel de Control
-- Visualiza tu gasto total, gastos mensuales y metas de ahorro activas
-- Ve transacciones recientes y estado del presupuesto
+- Visualiza gasto total, presupuesto mensual, metas y movimientos próximos
+- Consulta la proyección de fin de mes y la comparación con el mes anterior al mismo corte
+- Revisa los últimos gastos agrupados por categoría, con cantidad y subtotal de los elementos mostrados
+- Navega metas, próximos gastos y gastos automáticos con flechas cuando hay más de un elemento
 - Acceso rápido a todas las características principales
 
 ### Gastos
 - **Agregar Gasto**: Crea gastos con categoría, monto, fecha y descripción; la fecha inicial es la fecha local de Django
-- **Ver Todo**: Examina todos los gastos con opciones de filtrado
+- **Ver Todo**: Examina los gastos en grupos desplegables por categoría, con subtotal y cantidad de movimientos
 - **Filtrar**: Filtra por categoría, mes o busca por palabras clave
+- Las carpetas que coinciden con una búsqueda o categoría seleccionada se expanden automáticamente; las filas adicionales se pueden desplegar dentro de cada categoría
 - **Editar/Eliminar**: Modifica o elimina registros de gastos
 
 ### Calendario y recurrencias
@@ -112,37 +135,49 @@ Para ejecutar toda la suite en Windows:
 - Establece fechas límite opcionales
 - Agrega emojis personalizados a tus metas
 - Monitorea el progreso hacia cada meta
+- En el Panel se muestra una meta a la vez; usa las flechas para recorrer las demás
 
 ### Análisis
 - **Por Categoría**: Gráfico circular que muestra la distribución de gastos entre categorías
-- **Tendencias Mensuales**: Gráfico de barras que muestra patrones de gasto en los últimos 12 meses
+- **Evolución mensual**: Gráfico de barras con los últimos 12 meses en orden cronológico
+- **Ritmo acumulado vs. presupuesto mensual**: Compara el gasto acumulado día a día, hasta la fecha local, con el ritmo lineal necesario para alcanzar el presupuesto. Los gastos futuros no alteran la serie; si no hay presupuesto configurado, se muestra el acumulado sin la línea de referencia
 - Descarga reportes filtrados en PDF o XLSX
 
 ### Tema
 - Haz clic en el botón de alternancia de tema para cambiar entre modos oscuro y claro
 - Tu preferencia se guarda automáticamente
 
+### Datos de ejemplo para la proyección
+
+El comando crea un presupuesto mensual de $550.000 solo si el usuario aún no tiene uno y carga gastos de ejemplo para septiembre, octubre y noviembre de 2026. Puedes ejecutarlo así:
+
+```powershell
+.\.venv\Scripts\python.exe manage.py seed_projection_history
+.\.venv\Scripts\python.exe manage.py seed_projection_history --username otro_usuario
+.\.venv\Scripts\python.exe manage.py seed_projection_history --username demo --reset
+```
+
+La opción `--username` usa `demo` por defecto. `--reset` elimina únicamente los gastos identificados como creados por este seed para el usuario seleccionado y luego los vuelve a generar; no borra sus otros movimientos ni reemplaza un presupuesto existente.
+
 ## Estructura del Proyecto
 
-```
+```text
 expense-flow/
-├── core/                      # Aplicación principal de Django
-│   ├── models.py              # Gastos, recurrencias, presupuesto y metas de ahorro
-│   ├── views.py               # Vistas, endpoints y exportaciones
-│   ├── forms.py               # Formularios de gastos, reportes, presupuesto y metas
-│   ├── urls.py                # Rutas de la aplicación
+├── core/
+│   ├── management/commands/   # Comandos de administración, incluido seed_projection_history
 │   ├── migrations/            # Migraciones de la base de datos
-│   ├── services/              # Categorización, recurrencias, calendario y reportes
-│   ├── templates/             # Plantillas HTML
-│   └── static/core/assets/    # CSS, JavaScript, iconos e imágenes
+│   ├── services/              # Proyección, gráficos, recurrencias, calendario y reportes
+│   ├── static/core/assets/    # CSS, JavaScript, iconos e imágenes
+│   ├── templates/core/        # Panel y vistas de la aplicación
+│   ├── models.py              # Gastos, recurrencias, presupuesto y metas de ahorro
+│   ├── views.py               # Vistas, endpoints y preparación de contexto
+│   ├── forms.py               # Formularios
+│   ├── tests.py               # Pruebas de servicios, vistas y comandos
+│   └── urls.py                # Rutas de la aplicación
 ├── miweb/                     # Configuración del proyecto Django
-│   ├── settings.py           # Configuración del proyecto
-│   ├── urls.py               # Configuración principal de URLs
-│   ├── wsgi.py               # Configuración WSGI
-│   └── asgi.py               # Configuración ASGI
-├── manage.py                 # Script de gestión de Django
-├── requirements.txt          # Dependencias del proyecto
-└── README.md                 # Este archivo
+├── manage.py                  # Script de gestión de Django
+├── requirements.txt           # Dependencias del proyecto
+└── README.md                  # Este archivo
 ```
 
 ## Modelos

@@ -7,7 +7,7 @@
 <div class="ef-stack">
 
   <!-- Compact Header -->
-  <header class="ef-page-header mb-0">
+  <header class="ef-page-header ef-page-hero mb-0">
     <div class="ef-page-header-text">
       <span class="ef-eyebrow">Movimientos</span>
       <h1 class="ef-page-title">Gastos</h1>
@@ -114,87 +114,127 @@
     </div>
 
     {% if expenses %}
-    <div class="ef-list">
-      {% for expense in expenses %}
-      <div class="ef-row" {% if expense.recurrence_parent_id %}draggable="true" data-recurring-expense data-expense-id="{{ expense.id }}"{% endif %}>
-        {% if expense.recurrence_parent_id %}
-        <span class="ef-drag-handle" title="Arrastra para omitir o cancelar" aria-hidden="true">
-          <i class="mdi mdi-drag-vertical"></i>
-        </span>
-        {% endif %}
+    {% regroup expenses|dictsort:"category" by get_category_display as expense_categories %}
+    <div class="ef-expense-folders" aria-label="Gastos agrupados por categoría">
+      {% for expense_category in expense_categories %}
+      {% with category_example=expense_category.list.0 category_total=expense_category.list|sum_expense_amount %}
+      <details class="ef-expense-folder" id="expense-folder-{{ category_example.category }}"{% if search_query or selected_category == category_example.category %} open{% endif %}>
+        <summary class="ef-expense-folder-summary">
+          <span class="ef-cat-tile" data-cat="{{ category_example.category }}" aria-hidden="true">
+            {% if category_example.category == 'food' %}🍔{% elif category_example.category == 'transport' %}🚌{% elif category_example.category == 'entertainment' %}🎬{% elif category_example.category == 'games' %}🎮{% elif category_example.category == 'subscriptions' %}💳{% elif category_example.category == 'education' %}📚{% else %}🗂️{% endif %}
+          </span>
+          <span class="ef-expense-folder-category">
+            <strong>{{ expense_category.grouper }}</strong>
+            <small>{{ expense_category.list|length }} gasto{{ expense_category.list|length|pluralize }}</small>
+          </span>
+          <span class="ef-expense-folder-subtotal">
+            <small>Subtotal CLP</small>
+            <strong class="tabular-nums">{{ category_total|money }}</strong>
+          </span>
+          <i class="mdi mdi-chevron-down ef-expense-folder-chevron" aria-hidden="true"></i>
+        </summary>
 
-        <span class="ef-cat-tile" data-cat="{{ expense.category }}" aria-hidden="true">
-          {% if expense.category == 'food' %}🍔{% elif expense.category == 'transport' %}🚌{% elif expense.category == 'entertainment' %}🎬{% elif expense.category == 'games' %}🎮{% elif expense.category == 'subscriptions' %}💳{% elif expense.category == 'education' %}📚{% else %}🗂️{% endif %}
-        </span>
-
-        <div class="ef-row-main">
-          <div class="ef-row-title-line">
-            <a href="{% url 'expense_detail' expense.id %}" class="ef-row-title ef-row-title-link">{{ expense.title }}</a>
-            {% if expense.is_recurring_expense %}
-            <span class="ef-pill ef-pill-accent">
-              <i class="mdi mdi-autorenew" aria-hidden="true"></i>
-              {{ expense.recurrence_frequency_label|default:"Recurrente" }}
-            </span>
-            {% endif %}
-          </div>
-          <div class="ef-row-meta">
-            <span>{{ expense.get_category_display }}</span>
-            <span>·</span>
-            <span>{{ expense.date|date:"d/m/Y" }}</span>
-          </div>
-        </div>
-
-        <div class="ef-row-right">
-          <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
-
-          <!-- Accessible Actions Menu (works on both desktop & touch/mobile) -->
-          <div class="ef-menu-wrap">
-            <button
-              type="button"
-              class="ef-menu-btn"
-              data-ef-menu-toggle
-              aria-haspopup="true"
-              aria-expanded="false"
-              aria-controls="expense-menu-{{ expense.id }}"
-              aria-label="Acciones para {{ expense.title }}"
-            >
-              <i class="mdi mdi-dots-vertical" aria-hidden="true"></i>
-            </button>
-
-            <div class="ef-dropdown-menu" id="expense-menu-{{ expense.id }}" role="menu">
-              <a href="{% url 'expense_detail' expense.id %}" class="ef-dropdown-item" role="menuitem">
-                <i class="mdi mdi-eye-outline" aria-hidden="true"></i>
-                <span>Ver detalle</span>
-              </a>
-              <a href="{% url 'expense_update' expense.id %}" class="ef-dropdown-item" role="menuitem">
-                <i class="mdi mdi-pencil-outline" aria-hidden="true"></i>
-                <span>Editar</span>
-              </a>
-
+        <div class="ef-expense-folder-content">
+          <div class="ef-list ef-expense-folder-rows" id="expense-folder-rows-{{ category_example.category }}">
+            {% for expense in expense_category.list %}
+            <div class="ef-row ef-expense-list-row{% if forloop.counter > 5 %} is-overflow{% endif %}" {% if expense.recurrence_parent_id %}draggable="true" data-recurring-expense data-expense-id="{{ expense.id }}"{% endif %}>
               {% if expense.recurrence_parent_id %}
-              <div class="ef-dropdown-divider" role="separator"></div>
-              <form method="post" action="{% url 'expense_recurrence_action' expense.id %}" data-recurrence-action-form>
-                {% csrf_token %}
-                <button type="submit" name="action" value="skip" class="ef-dropdown-item is-warning" role="menuitem">
-                  <i class="mdi mdi-calendar-remove-outline" aria-hidden="true"></i>
-                  <span>Quitar solo este mes</span>
-                </button>
-                <button type="submit" name="action" value="cancel" class="ef-dropdown-item is-danger" role="menuitem">
-                  <i class="mdi mdi-cancel" aria-hidden="true"></i>
-                  <span>Cancelar desde este mes</span>
-                </button>
-              </form>
+              <span class="ef-drag-handle" title="Arrastra para omitir o cancelar" aria-hidden="true">
+                <i class="mdi mdi-drag-vertical"></i>
+              </span>
               {% endif %}
 
-              <div class="ef-dropdown-divider" role="separator"></div>
-              <a href="{% url 'expense_delete' expense.id %}" class="ef-dropdown-item is-danger" role="menuitem">
-                <i class="mdi mdi-trash-can-outline" aria-hidden="true"></i>
-                <span>Eliminar</span>
-              </a>
+              <span class="ef-cat-tile" data-cat="{{ expense.category }}" aria-hidden="true">
+                {% if expense.category == 'food' %}🍔{% elif expense.category == 'transport' %}🚌{% elif expense.category == 'entertainment' %}🎬{% elif expense.category == 'games' %}🎮{% elif expense.category == 'subscriptions' %}💳{% elif expense.category == 'education' %}📚{% else %}🗂️{% endif %}
+              </span>
+
+              <div class="ef-row-main">
+                <div class="ef-row-title-line">
+                  <a href="{% url 'expense_detail' expense.id %}" class="ef-row-title ef-row-title-link">{{ expense.title }}</a>
+                  {% if expense.is_recurring_expense %}
+                  <span class="ef-pill ef-pill-accent">
+                    <i class="mdi mdi-autorenew" aria-hidden="true"></i>
+                    {{ expense.recurrence_frequency_label|default:"Recurrente" }}
+                  </span>
+                  {% endif %}
+                </div>
+                <div class="ef-row-meta">
+                  <span>{{ expense.get_category_display }}</span>
+                  <span>·</span>
+                  <span>{{ expense.date|date:"d/m/Y" }}</span>
+                </div>
+              </div>
+
+              <div class="ef-row-right">
+                <span class="ef-amount">{{ expense.amount|money:user_currency }}</span>
+
+                <!-- Accessible Actions Menu (works on both desktop & touch/mobile) -->
+                <div class="ef-menu-wrap">
+                  <button
+                    type="button"
+                    class="ef-menu-btn"
+                    data-ef-menu-toggle
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-controls="expense-menu-{{ expense.id }}"
+                    aria-label="Acciones para {{ expense.title }}"
+                  >
+                    <i class="mdi mdi-dots-vertical" aria-hidden="true"></i>
+                  </button>
+
+                  <div class="ef-dropdown-menu" id="expense-menu-{{ expense.id }}" role="menu">
+                    <a href="{% url 'expense_detail' expense.id %}" class="ef-dropdown-item" role="menuitem">
+                      <i class="mdi mdi-eye-outline" aria-hidden="true"></i>
+                      <span>Ver detalle</span>
+                    </a>
+                    <a href="{% url 'expense_update' expense.id %}" class="ef-dropdown-item" role="menuitem">
+                      <i class="mdi mdi-pencil-outline" aria-hidden="true"></i>
+                      <span>Editar</span>
+                    </a>
+
+                    {% if expense.recurrence_parent_id %}
+                    <div class="ef-dropdown-divider" role="separator"></div>
+                    <form method="post" action="{% url 'expense_recurrence_action' expense.id %}" data-recurrence-action-form>
+                      {% csrf_token %}
+                      <button type="submit" name="action" value="skip" class="ef-dropdown-item is-warning" role="menuitem">
+                        <i class="mdi mdi-calendar-remove-outline" aria-hidden="true"></i>
+                        <span>Quitar solo este mes</span>
+                      </button>
+                      <button type="submit" name="action" value="cancel" class="ef-dropdown-item is-danger" role="menuitem">
+                        <i class="mdi mdi-cancel" aria-hidden="true"></i>
+                        <span>Cancelar desde este mes</span>
+                      </button>
+                    </form>
+                    {% endif %}
+
+                    <div class="ef-dropdown-divider" role="separator"></div>
+                    <a href="{% url 'expense_delete' expense.id %}" class="ef-dropdown-item is-danger" role="menuitem">
+                      <i class="mdi mdi-trash-can-outline" aria-hidden="true"></i>
+                      <span>Eliminar</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
             </div>
+            {% endfor %}
           </div>
+          {% if expense_category.list|length > 5 %}
+          <button
+            type="button"
+            class="ef-expense-show-more"
+            data-expense-show-more
+            data-expand-label="Ver {{ expense_category.list|length|add:'-5' }} gasto{{ expense_category.list|length|add:'-5'|pluralize }} más"
+            data-collapse-label="Mostrar menos"
+            aria-expanded="false"
+            aria-controls="expense-folder-rows-{{ category_example.category }}"
+          >
+            <i class="mdi mdi-chevron-down" data-expense-show-more-icon aria-hidden="true"></i>
+            <span data-expense-show-more-label>Ver {{ expense_category.list|length|add:"-5" }} gasto{{ expense_category.list|length|add:"-5"|pluralize }} más</span>
+          </button>
+          {% endif %}
         </div>
-      </div>
+      </details>
+      {% endwith %}
       {% endfor %}
     </div>
     {% else %}
@@ -259,6 +299,26 @@
         dropZones.forEach(function (zone) {
           zone.classList.remove('is-active');
         });
+      });
+    });
+
+    document.querySelectorAll('[data-expense-show-more]').forEach(function (button) {
+      const rows = document.getElementById(button.getAttribute('aria-controls'));
+      const label = button.querySelector('[data-expense-show-more-label]');
+      const icon = button.querySelector('[data-expense-show-more-icon]');
+      if (!rows || !label) return;
+
+      button.addEventListener('click', function () {
+        const isExpanded = button.getAttribute('aria-expanded') === 'true';
+        rows.classList.toggle('is-expanded', !isExpanded);
+        button.setAttribute('aria-expanded', String(!isExpanded));
+        label.textContent = button.getAttribute(
+          isExpanded ? 'data-expand-label' : 'data-collapse-label'
+        );
+        if (icon) {
+          icon.classList.toggle('mdi-chevron-down', isExpanded);
+          icon.classList.toggle('mdi-chevron-up', !isExpanded);
+        }
       });
     });
 
