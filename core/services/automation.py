@@ -14,6 +14,37 @@ def _clamped_month_date(year, month, day):
     return date(year, month, safe_day)
 
 
+def next_scheduled_income_date(profile, as_of=None):
+    if (
+        not profile.auto_income
+        or not profile.monthly_income
+        or profile.monthly_income <= 0
+        or not profile.payday
+    ):
+        return None
+
+    today = as_of or timezone.localdate()
+    year, month = today.year, today.month
+    for _ in range(2):
+        scheduled_days = [profile.payday]
+        if profile.income_frequency == UserProfile.INCOME_FREQUENCY_BIWEEKLY and profile.payday_second:
+            scheduled_days.append(profile.payday_second)
+        upcoming_dates = [
+            _clamped_month_date(year, month, day)
+            for day in set(scheduled_days)
+        ]
+        upcoming_dates = [scheduled_date for scheduled_date in upcoming_dates if scheduled_date > today]
+        if upcoming_dates:
+            return min(upcoming_dates)
+
+        if month == 12:
+            year, month = year + 1, 1
+        else:
+            month += 1
+
+    return None
+
+
 def _deduct_from_budget(user, amount):
     budget, _ = Budget.objects.select_for_update().get_or_create(user=user)
     new_budget = max(Decimal("0.00"), (budget.monthly_budget or Decimal("0.00")) - amount)

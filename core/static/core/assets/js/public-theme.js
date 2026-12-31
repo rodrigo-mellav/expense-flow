@@ -1,42 +1,52 @@
 (function () {
-  var storageKey = "expenseflow-theme";
+  var KEYS = ["expenseflow-theme", "theme"];
   var root = document.documentElement;
 
   function preferredTheme() {
-    var saved = window.localStorage.getItem(storageKey);
-    if (saved === "light" || saved === "dark") {
-      return saved;
+    try {
+      var saved = window.localStorage.getItem(KEYS[0]) || window.localStorage.getItem(KEYS[1]);
+      if (saved === "light" || saved === "dark") {
+        return saved;
+      }
+    } catch (e) {
+      // Ignore storage access errors
     }
-    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    return "light";
   }
 
   function applyTheme(theme) {
-    root.setAttribute("data-theme", theme);
-    root.classList.toggle("light-mode", theme === "light");
+    var isDark = theme === "dark";
+    root.setAttribute("data-theme", "forest");
+    root.setAttribute("data-mode", isDark ? "dark" : "light");
+    root.classList.toggle("light-mode", !isDark);
 
-    var toggleButtons = document.querySelectorAll("[data-theme-toggle]");
-    toggleButtons.forEach(function (button) {
+    document.querySelectorAll("[data-theme-toggle]").forEach(function (button) {
       var icon = button.querySelector("i");
       var text = button.querySelector("span");
-      var isDark = theme === "dark";
       if (icon) {
-        icon.className = isDark ? "mdi mdi-white-balance-sunny" : "mdi mdi-moon-waning-crescent";
+        icon.className = isDark ? "mdi mdi-moon-waning-crescent" : "mdi mdi-white-balance-sunny";
       }
       if (text) {
         text.textContent = isDark ? "Modo claro" : "Modo oscuro";
       }
+      button.setAttribute("aria-pressed", String(isDark));
       button.setAttribute("aria-label", isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro");
+      button.setAttribute("title", isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro");
     });
   }
 
   function saveTheme(theme) {
-    window.localStorage.setItem(storageKey, theme);
-    // Legacy key used by internal dashboard pages.
-    window.localStorage.setItem("theme", theme);
+    try {
+      window.localStorage.setItem(KEYS[0], theme);
+      window.localStorage.setItem(KEYS[1], theme);
+    } catch (e) {
+      // Ignore storage access errors
+    }
   }
 
   function toggleTheme() {
-    var next = root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+    var isDark = root.getAttribute("data-mode") === "dark" || !root.classList.contains("light-mode");
+    var next = isDark ? "light" : "dark";
     saveTheme(next);
     applyTheme(next);
   }

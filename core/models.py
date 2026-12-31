@@ -302,6 +302,12 @@ class UserProfile(models.Model):
     CURRENCY_CLP = "CLP"
     CURRENCY_USD = "USD"
     CURRENCY_EUR = "EUR"
+    DEFAULT_BUDGET_ALERT_THRESHOLD = 80
+    BUDGET_ALERT_THRESHOLD_CHOICES = [
+        (80, "80%"),
+        (90, "90%"),
+        (0, "Desactivada"),
+    ]
 
     INCOME_FREQUENCY_MONTHLY = "monthly"
     INCOME_FREQUENCY_BIWEEKLY = "biweekly"
@@ -347,6 +353,16 @@ class UserProfile(models.Model):
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
         related_name="profile",
+    )
+    time_zone = models.CharField(
+        max_length=64,
+        default="America/Santiago",
+        help_text="Zona horaria preferida para mostrar fechas y horas",
+    )
+    budget_alert_threshold = models.PositiveSmallIntegerField(
+        choices=BUDGET_ALERT_THRESHOLD_CHOICES,
+        default=DEFAULT_BUDGET_ALERT_THRESHOLD,
+        help_text="Porcentaje de uso del presupuesto para mostrar una alerta",
     )
     currency = models.CharField(
         max_length=3,

@@ -1,89 +1,158 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="forest" data-mode="light" class="light-mode">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ExpenseFlow - Tu Gestor de Gastos Personal</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('expenseflow-theme') || localStorage.getItem('theme');
+          var isDark = saved === 'dark';
+          document.documentElement.setAttribute('data-theme', 'forest');
+          document.documentElement.setAttribute('data-mode', isDark ? 'dark' : 'light');
+          document.documentElement.classList.toggle('light-mode', !isDark);
+        } catch (e) {}
+      })();
+    </script>
+    <title>ExpenseFlow — Control de gastos personales</title>
     <link rel="stylesheet" href="{% static 'core/assets/vendors/mdi/css/materialdesignicons.min.css' %}">
-    <link rel="stylesheet" href="{% static 'core/assets/css/public-modern.css' %}">
+    <link rel="stylesheet" href="{% static 'core/assets/css/forest-tokens.css' %}?v=20261231m">
+    <link rel="stylesheet" href="{% static 'core/assets/css/public-modern.css' %}?v=20261231m">
 </head>
 <body class="public-page landing-page">
-    <button type="button" class="theme-toggle" data-theme-toggle>
-        <i class="mdi mdi-moon-waning-crescent"></i>
-        <span>Modo oscuro</span>
-    </button>
+    <header class="pub-header">
+        <a href="{% url 'home' %}" class="pub-brand">
+            <span class="pub-brand-mark" aria-hidden="true">
+                <i class="mdi mdi-wallet-outline"></i>
+            </span>
+            <span>ExpenseFlow</span>
+        </a>
 
-    <!-- Landing Content -->
-    <div class="landing-wrap">
-        <div class="landing-content">
-            <!-- Logo -->
-            <div class="landing-logo">
-                <i class="mdi mdi-wallet"></i>
-                <span>ExpenseFlow</span>
-            </div>
+        <nav class="pub-nav-actions" aria-label="Acciones principales">
+            <button type="button" class="pub-theme-btn" data-theme-toggle aria-label="Cambiar a modo oscuro" aria-pressed="false">
+                <i class="mdi mdi-white-balance-sunny" aria-hidden="true"></i>
+                <span class="pub-theme-label">Modo oscuro</span>
+            </button>
+            <a href="{% url 'login' %}" class="pub-btn pub-btn-ghost pub-btn-sm">Iniciar sesión</a>
+            <a href="{% url 'register' %}" class="pub-btn pub-btn-primary pub-btn-sm">Crear cuenta</a>
+        </nav>
+    </header>
 
-            <!-- Main Heading -->
-            <h1 class="landing-title">Controla tus Gastos de Forma Inteligente</h1>
-            
-            <!-- Subtitle -->
-            <p class="landing-subtitle">
-                Registra tus gastos, establece presupuestos mensuales, crea metas de ahorro y visualiza tu progreso financiero con gráficos interactivos.
-            </p>
-
-            <!-- Features -->
-            <div class="features-list">
-                <div class="feature">
-                    <i class="mdi mdi-wallet-outline feature-icon"></i>
-                    <div class="feature-title">Seguimiento de Gastos</div>
-                    <p class="feature-desc">Registra y categoriza todos tus gastos de forma fácil</p>
+    <main class="pub-main">
+        <!-- Bento Hero -->
+        <section class="pub-hero-grid" aria-label="Presentación">
+            <div class="pub-hero-card">
+                <div>
+                    <span class="pub-eyebrow">Finanzas personales</span>
+                    <h1 class="pub-hero-title">Tu dinero claro, sin ruido ni hojas de cálculo.</h1>
+                    <p class="pub-hero-sub">
+                        Controla tu ritmo de gasto frente al presupuesto, organiza movimientos por categoría, gestiona recurrencias con opción de deshacer y exporta reportes en PDF o Excel.
+                    </p>
                 </div>
 
-                <div class="feature">
-                    <i class="mdi mdi-target-account feature-icon"></i>
-                    <div class="feature-title">Presupuesto Mensual</div>
-                    <p class="feature-desc">Define y controla tu presupuesto mensual</p>
-                </div>
-
-                <div class="feature">
-                    <i class="mdi mdi-chart-donut feature-icon"></i>
-                    <div class="feature-title">Análisis Detallado</div>
-                    <p class="feature-desc">Visualiza gráficos y tendencias de gasto</p>
-                </div>
-
-                <div class="feature">
-                    <i class="mdi mdi-bullseye feature-icon"></i>
-                    <div class="feature-title">Metas de Ahorro</div>
-                    <p class="feature-desc">Crea y alcanza tus objetivos financieros</p>
-                </div>
-
-                <div class="feature">
-                    <i class="mdi mdi-responsive feature-icon"></i>
-                    <div class="feature-title">Diseño Responsivo</div>
-                    <p class="feature-desc">Funciona en cualquier dispositivo</p>
-                </div>
-
-                <div class="feature">
-                    <i class="mdi mdi-lightning-bolt feature-icon"></i>
-                    <div class="feature-title">Rápido y Seguro</div>
-                    <p class="feature-desc">Sincronización instantánea de datos</p>
+                <div class="pub-cta-row">
+                    <a href="{% url 'register' %}" class="pub-btn pub-btn-primary">
+                        <i class="mdi mdi-account-plus" aria-hidden="true"></i>
+                        <span>Crear cuenta</span>
+                    </a>
+                    <a href="{% url 'login' %}" class="pub-btn pub-btn-anchor-ghost">
+                        <i class="mdi mdi-login" aria-hidden="true"></i>
+                        <span>Iniciar sesión</span>
+                    </a>
                 </div>
             </div>
 
-            <!-- CTA Buttons -->
-            <div class="button-group">
-                <a href="{% url 'register' %}" class="btn-landing btn-primary-landing">
-                    <i class="mdi mdi-account-plus"></i>
-                    Crear Cuenta Gratis
-                </a>
-                <a href="{% url 'login' %}" class="btn-landing btn-outline-landing">
-                    <i class="mdi mdi-login"></i>
-                    Inicia Sesión
-                </a>
-            </div>
-        </div>
-    </div>
+            <!-- Minimal illustrative preview card (no real user data) -->
+            <aside class="pub-preview-card" aria-label="Vista previa de resumen financiero">
+                <div>
+                    <div class="pub-preview-top">
+                        <span class="pub-preview-label">Ritmo mensual</span>
+                        <span class="pub-pill-ok">
+                            <i class="mdi mdi-check-circle-outline" aria-hidden="true"></i>
+                            Dentro del tope
+                        </span>
+                    </div>
+                    <div class="pub-preview-amount tabular-nums">$248.500</div>
+                    <div class="pub-preview-sub tabular-nums">Proyección al cierre · tope $550.000</div>
+                    <div class="pub-bar" aria-hidden="true">
+                        <div class="pub-bar-fill" style="width: 45%;"></div>
+                    </div>
+                </div>
 
-    <script src="{% static 'core/assets/js/public-theme.js' %}"></script>
+                <div class="pub-mini-rows">
+                    <div class="pub-mini-row">
+                        <span class="pub-mini-tile" aria-hidden="true">
+                            <i class="mdi mdi-folder-outline"></i>
+                        </span>
+                        <div class="pub-mini-text">
+                            <strong>Categoría sugerida</strong>
+                            <span>Clasificación automática con respaldo en español al escribir cada gasto.</span>
+                        </div>
+                    </div>
+                    <div class="pub-mini-row">
+                        <span class="pub-mini-tile" aria-hidden="true">
+                            <i class="mdi mdi-autorenew"></i>
+                        </span>
+                        <div class="pub-mini-text">
+                            <strong>Pago recurrente</strong>
+                            <span>Omite un mes o cancela futuros con aviso de deshacer durante 10 s.</span>
+                        </div>
+                    </div>
+                    <div class="pub-mini-row">
+                        <span class="pub-mini-tile" aria-hidden="true">
+                            <i class="mdi mdi-file-download-outline"></i>
+                        </span>
+                        <div class="pub-mini-text">
+                            <strong>Reportes filtrados</strong>
+                            <span>Exportación directa por fecha o categoría a PDF y XLSX.</span>
+                        </div>
+                    </div>
+                </div>
+            </aside>
+        </section>
+
+        <!-- 4 Focused Feature Cards -->
+        <section class="pub-features-grid" aria-label="Funciones principales">
+            <article class="pub-feature-card">
+                <span class="pub-feature-icon" aria-hidden="true">
+                    <i class="mdi mdi-chart-timeline-variant"></i>
+                </span>
+                <h2 class="pub-feature-title">Ritmo vs. presupuesto</h2>
+                <p class="pub-feature-desc">Estima tu cierre de mes según tu gasto diario y compáralo con el mismo día del mes anterior.</p>
+            </article>
+
+            <article class="pub-feature-card">
+                <span class="pub-feature-icon" aria-hidden="true">
+                    <i class="mdi mdi-folder-outline"></i>
+                </span>
+                <h2 class="pub-feature-title">Carpetas por categoría</h2>
+                <p class="pub-feature-desc">Ordena alimentación, transporte, suscripciones y más con sugerencia automática al escribir.</p>
+            </article>
+
+            <article class="pub-feature-card">
+                <span class="pub-feature-icon" aria-hidden="true">
+                    <i class="mdi mdi-autorenew"></i>
+                </span>
+                <h2 class="pub-feature-title">Recurrencias con deshacer</h2>
+                <p class="pub-feature-desc">Omite solo este mes o cancela pagos futuros con aviso inmediato de deshacer durante 10 segundos.</p>
+            </article>
+
+            <article class="pub-feature-card">
+                <span class="pub-feature-icon" aria-hidden="true">
+                    <i class="mdi mdi-file-excel-box"></i>
+                </span>
+                <h2 class="pub-feature-title">Exportación PDF / XLSX</h2>
+                <p class="pub-feature-desc">Filtra por rango de fechas o categoría y descarga tus gastos en PDF o Excel cuando los necesites.</p>
+            </article>
+        </section>
+    </main>
+
+    <footer class="pub-footer">
+        <span>ExpenseFlow · Gestor de gastos personales</span>
+        <span>Privado, simple y adaptable a CLP, USD y EUR</span>
+    </footer>
+
+    <script src="{% static 'core/assets/js/public-theme.js' %}?v=20261231m"></script>
 </body>
 </html>

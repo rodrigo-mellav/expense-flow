@@ -4,84 +4,117 @@
 {% block titulo %}Mi perfil - ExpenseFlow{% endblock titulo %}
 
 {% block contenido %}
-<div class="ef-narrow ef-stack" style="max-width: 720px;">
-  <header class="ef-page-header ef-page-hero mb-0">
+<div class="ef-profile-shell ef-stack">
+  <header class="ef-page-header ef-page-hero ef-page-hero--with-back mb-0">
     <div class="ef-page-header-text">
-      <a href="{% url 'dashboard' %}" class="ef-link-muted mb-1">
-        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
-        <span>Volver al panel</span>
-      </a>
       <span class="ef-eyebrow">Cuenta</span>
       <h1 class="ef-page-title">Mi perfil</h1>
-      <p class="ef-page-subtitle">Personaliza tus datos, tu moneda, presupuesto y sueldo automático.</p>
+      <p class="ef-page-subtitle">Gestiona tu moneda, presupuesto mensual, abonos automáticos y datos personales.</p>
     </div>
+    <a href="{% url 'dashboard' %}" class="ef-page-return">
+      <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+      <span>Volver al panel</span>
+    </a>
   </header>
 
-  <article class="ef-card ef-card-pad">
-    <form method="post" novalidate>
-      {% csrf_token %}
-
-      {% if form.non_field_errors %}
-      <div class="alert alert-danger mb-3" role="alert">
-        <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
-        <span>{{ form.non_field_errors|striptags }}</span>
-      </div>
-      {% endif %}
-
-      <!-- Personal Info -->
-      <div class="ef-card-head mb-3">
-        <h2 class="ef-card-title">
-          <i class="mdi mdi-account-outline" aria-hidden="true"></i>
-          Datos personales
-        </h2>
-      </div>
-
-      <div class="ef-grid ef-grid-2" style="gap: 0.9rem;">
-        <div class="form-group mb-0">
-          <label for="{{ form.first_name.id_for_label }}">{{ form.first_name.label }}</label>
-          {{ form.first_name }}
-          {% if form.first_name.errors %}
-          <small class="text-danger d-block mt-1">{{ form.first_name.errors|striptags }}</small>
-          {% endif %}
-        </div>
-
-        <div class="form-group mb-0">
-          <label for="{{ form.last_name.id_for_label }}">{{ form.last_name.label }}</label>
-          {{ form.last_name }}
-          {% if form.last_name.errors %}
-          <small class="text-danger d-block mt-1">{{ form.last_name.errors|striptags }}</small>
-          {% endif %}
-        </div>
-
-        <div class="form-group mb-0">
-          <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
-          {{ form.email }}
-          {% if form.email.errors %}
-          <small class="text-danger d-block mt-1">{{ form.email.errors|striptags }}</small>
-          {% endif %}
-        </div>
-
-        <div class="form-group mb-0">
-          <label for="{{ form.age.id_for_label }}">{{ form.age.label }}</label>
-          {{ form.age }}
-          {% if form.age.errors %}
-          <small class="text-danger d-block mt-1">{{ form.age.errors|striptags }}</small>
-          {% endif %}
+    <!-- Top Block: Moneda, presupuesto y abonos (Bank Card Style) -->
+    <section class="ef-card ef-card-pad" aria-labelledby="profile-money-heading">
+      <div class="ef-card-head">
+        <div>
+          <h2 class="ef-card-title" id="profile-money-heading">
+            <i class="mdi mdi-credit-card" aria-hidden="true"></i>
+            Moneda, presupuesto y abonos
+          </h2>
         </div>
       </div>
 
-      <div class="ef-dropdown-divider" style="margin: 1.35rem 0;"></div>
+      <!-- Visual Bank / Fintech Card -->
+      <div class="ef-bank-card">
+        <div class="ef-bank-card-top">
+          <div>
+            <span class="ef-bank-card-label">Presupuesto mensual</span>
+            <div class="ef-bank-card-amount tabular-nums" id="bankCardBudgetAmount">
+              {{ budget.monthly_budget|money:user_currency }}
+            </div>
+          </div>
+          <span class="ef-bank-currency-chip" id="profileCurrencyBadge">
+            {{ user_currency.code }} · {{ user_currency.symbol }}
+          </span>
+        </div>
 
-      <!-- Currency & Budget -->
-      <div class="ef-card-head mb-3">
-        <h2 class="ef-card-title">
-          <i class="mdi mdi-cash-multiple" aria-hidden="true"></i>
-          Moneda y presupuesto
-        </h2>
-        <span class="ef-pill ef-pill-accent" id="profileCurrencyBadge">{{ user_currency.code }} · {{ user_currency.symbol }}</span>
+        <div class="ef-bank-card-bottom">
+          <div class="ef-bank-card-meta">
+            <span class="ef-bank-chip-icon" aria-hidden="true">
+              <i class="mdi mdi-autorenew"></i>
+            </span>
+            <span id="bankCardScheduleText">
+              {% if profile.auto_income and profile.monthly_income and profile.payday %}
+                {% if profile.income_frequency == 'biweekly' and profile.payday_second %}
+                  Quincenal · días {{ profile.payday }} y {{ profile.payday_second }}
+                {% else %}
+                  Mensual · día {{ profile.payday }}
+                {% endif %}
+              {% else %}
+                Abono automático desactivado
+              {% endif %}
+            </span>
+          </div>
+
+          <div class="ef-bank-card-actions">
+            <button type="button" class="ef-btn ef-btn-anchor-ghost ef-btn-sm" id="focusBudgetBtn">
+              <i class="mdi mdi-pencil-outline" aria-hidden="true"></i>
+              <span>Editar tope</span>
+            </button>
+            <a href="{% url 'saving_goals_list' %}" class="ef-btn ef-btn-primary ef-btn-sm">
+              <i class="mdi mdi-plus" aria-hidden="true"></i>
+              <span>Abonar</span>
+            </a>
+          </div>
+        </div>
       </div>
 
-      <div class="ef-grid ef-grid-2" style="gap: 0.9rem;">
+      <div class="ef-profile-cycle mt-3" aria-label="Estado del ciclo de abono">
+        <div class="ef-profile-cycle-item">
+          <span>Frecuencia</span>
+          <strong>
+            {% if profile.income_frequency == 'biweekly' %}Quincenal{% else %}Mensual{% endif %}
+            {% if not profile.auto_income %}<small>Desactivada</small>{% endif %}
+          </strong>
+        </div>
+        <div class="ef-profile-cycle-item">
+          <span>Próximo abono estimado</span>
+          <strong>
+            {% if next_income_credit_date %}
+              {{ next_income_credit_date|date:"d/m/Y" }}
+            {% else %}
+              Sin fecha programada
+            {% endif %}
+          </strong>
+        </div>
+        <div class="ef-profile-cycle-item">
+          <span>Último abono aplicado</span>
+          <strong>
+            {% if last_income_credit %}
+              {{ last_income_credit.date|date:"d/m/Y" }} · {{ last_income_credit.amount|money:user_currency }}
+            {% else %}
+              Sin abonos aplicados
+            {% endif %}
+          </strong>
+        </div>
+      </div>
+
+      <!-- Currency & Budget Inputs -->
+      <form method="post" novalidate class="ef-profile-card-form">
+        {% csrf_token %}
+        <input type="hidden" name="profile_section" value="budget">
+        {% if form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">
+          <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
+          <span>{{ form.non_field_errors|striptags }}</span>
+        </div>
+        {% endif %}
+
+      <div class="ef-grid ef-grid-2 mt-3" style="gap: 0.9rem;">
         <div class="form-group mb-0">
           <label for="{{ form.currency.id_for_label }}">{{ form.currency.label }}</label>
           {{ form.currency }}
@@ -92,6 +125,7 @@
             Con 2 decimales (ej: {{ 125.50|money:user_currency }}).
             {% endif %}
           </small>
+          <small class="text-muted d-block mt-1">Los montos guardados mantienen su precisión Decimal al cambiar de moneda.</small>
           {% if form.currency.errors %}
           <small class="text-danger d-block mt-1">{{ form.currency.errors|striptags }}</small>
           {% endif %}
@@ -109,10 +143,42 @@
         </div>
       </div>
 
-      <div class="ef-dropdown-divider" style="margin: 1.35rem 0;"></div>
+      <div class="form-group mt-3 mb-0">
+        <fieldset class="ef-budget-alert-field">
+          <legend>{{ form.budget_alert_threshold.label }}</legend>
+          <div class="ef-budget-alert-options">
+            {% for choice in form.budget_alert_threshold %}
+            <label class="ef-budget-alert-option">
+              {{ choice.tag }}
+              <span>{{ choice.choice_label }}</span>
+            </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        {% if profile.budget_alert_threshold %}
+        <p class="ef-budget-threshold-value">
+          <span>
+            {% if user_currency.code == 'CLP' %}
+              Monto equivalente en CLP
+            {% else %}
+              Monto equivalente en {{ user_currency.code }}
+            {% endif %}
+          </span>
+          <strong class="tabular-nums">{{ budget_alert_amount|money:user_currency }}</strong>
+          {% if user_currency.code != 'CLP' %}
+          <small>En la moneda seleccionada; sin conversión automática a CLP.</small>
+          {% endif %}
+        </p>
+        {% else %}
+        <small class="text-muted d-block mt-2">Alertas de umbral desactivadas.</small>
+        {% endif %}
+        {% if form.budget_alert_threshold.errors %}
+        <small class="text-danger d-block mt-1">{{ form.budget_alert_threshold.errors|striptags }}</small>
+        {% endif %}
+      </div>
 
-      <!-- Automated Salary Credits -->
-      <div class="ef-recurrence-box ef-recurrence-compact {% if form.auto_income.value %}is-enabled{% endif %}" id="autoIncomeBox">
+      <!-- Automated Salary / Abonos Management -->
+      <div class="ef-recurrence-box ef-recurrence-compact mt-3 {% if form.auto_income.value %}is-enabled{% endif %}" id="autoIncomeBox">
         <label class="ef-switch-row" for="{{ form.auto_income.id_for_label }}">
           <span class="ef-switch-title">
             <i class="mdi mdi-autorenew" style="color: var(--accent-soft);" aria-hidden="true"></i>
@@ -124,7 +190,7 @@
           </span>
         </label>
 
-        <div class="ef-recurrence-fields" id="autoIncomeFields">
+        <div class="ef-recurrence-fields {% if not form.auto_income.value %}d-none{% endif %}" id="autoIncomeFields">
           <div>
             <label for="{{ form.monthly_income.id_for_label }}">{{ form.monthly_income.label }}</label>
             <div class="ef-amount-input-wrap">
@@ -163,28 +229,83 @@
       </div>
 
       {% if recent_income_credits %}
-      <div class="mt-3" style="font-size:0.8rem;">
-        <div class="text-muted mb-1" style="font-weight:600;text-transform:uppercase;letter-spacing:0.05em;font-size:0.7rem;">Últimos abonos de sueldo</div>
-        <div class="d-flex flex-column gap-1">
-          {% for credit in recent_income_credits %}
-          <div class="d-flex align-items-center justify-content-between gap-2" style="color:var(--text-secondary);">
-            <span>{{ credit.date|date:"d/m/Y" }} · {{ credit.note }}</span>
-            <strong class="tabular-nums" style="color:var(--success);">+{{ credit.amount|money:user_currency }}</strong>
-          </div>
-          {% endfor %}
+      <div class="ef-credit-history mt-3">
+        <div class="ef-credit-history-label">Últimos abonos acreditados</div>
+        {% for credit in recent_income_credits %}
+        <div class="ef-credit-row">
+          <span>{{ credit.date|date:"d/m/Y" }} · {{ credit.note }}</span>
+          <strong class="tabular-nums">+{{ credit.amount|money:user_currency }}</strong>
         </div>
+        {% endfor %}
       </div>
       {% endif %}
 
       <div class="ef-form-actions">
-        <a href="{% url 'dashboard' %}" class="ef-btn ef-btn-ghost">Cancelar</a>
         <button type="submit" class="ef-btn ef-btn-primary">
           <i class="mdi mdi-check" aria-hidden="true"></i>
           <span>Guardar cambios</span>
         </button>
       </div>
-    </form>
-  </article>
+      </form>
+    </section>
+
+    <!-- Bottom Block: Datos personales -->
+    <section class="ef-card ef-card-pad" aria-labelledby="profile-personal-heading">
+      <div class="ef-card-head">
+        <div>
+          <h2 class="ef-card-title" id="profile-personal-heading">
+            <i class="mdi mdi-account-outline" aria-hidden="true"></i>
+            Datos personales
+          </h2>
+        </div>
+      </div>
+
+      <form method="post" novalidate class="ef-profile-card-form">
+        {% csrf_token %}
+        <input type="hidden" name="profile_section" value="personal">
+        {% if personal_form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">
+          <i class="mdi mdi-alert-circle-outline" aria-hidden="true"></i>
+          <span>{{ personal_form.non_field_errors|striptags }}</span>
+        </div>
+        {% endif %}
+
+      <div class="ef-profile-fields">
+        <div class="form-group mb-0">
+          <label for="{{ personal_form.first_name.id_for_label }}">{{ personal_form.first_name.label }}</label>
+          {{ personal_form.first_name }}
+          {% if personal_form.first_name.errors %}
+          <small class="text-danger d-block mt-1">{{ personal_form.first_name.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="{{ personal_form.last_name.id_for_label }}">{{ personal_form.last_name.label }}</label>
+          {{ personal_form.last_name }}
+          {% if personal_form.last_name.errors %}
+          <small class="text-danger d-block mt-1">{{ personal_form.last_name.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+        <div class="form-group mb-0 ef-profile-field-full">
+          <label for="{{ personal_form.email.id_for_label }}">{{ personal_form.email.label }}</label>
+          {{ personal_form.email }}
+          {% if personal_form.email.errors %}
+          <small class="text-danger d-block mt-1">{{ personal_form.email.errors|striptags }}</small>
+          {% endif %}
+        </div>
+
+      </div>
+
+      <div class="ef-form-actions">
+        <button type="submit" class="ef-btn ef-btn-primary">
+          <i class="mdi mdi-check" aria-hidden="true"></i>
+          <span>Guardar cambios</span>
+        </button>
+      </div>
+      </form>
+    </section>
+
 </div>
 {% endblock contenido %}
 
@@ -200,14 +321,55 @@
   const prefixes = document.querySelectorAll('[data-currency-symbol]');
   const budgetInput = document.getElementById('{{ form.monthly_budget.id_for_label }}');
   const incomeInput = document.getElementById('{{ form.monthly_income.id_for_label }}');
+  const bankAmount = document.getElementById('bankCardBudgetAmount');
+  const bankSchedule = document.getElementById('bankCardScheduleText');
+  const focusBudgetBtn = document.getElementById('focusBudgetBtn');
 
   const autoIncomeToggle = document.getElementById('{{ form.auto_income.id_for_label }}');
   const autoIncomeBox = document.getElementById('autoIncomeBox');
+  const autoIncomeFields = document.getElementById('autoIncomeFields');
   const freqSelect = document.getElementById('{{ form.income_frequency.id_for_label }}');
+  const paydayInput = document.getElementById('{{ form.payday.id_for_label }}');
+  const paydaySecondInput = document.getElementById('{{ form.payday_second.id_for_label }}');
   const secondPaydayWrap = document.getElementById('secondPaydayWrap');
 
+  function currentMeta() {
+    return CURRENCY_META[select.value] || CURRENCY_META.CLP;
+  }
+
+  function formatMoney(value, meta) {
+    const num = parseFloat(value);
+    const safe = Number.isNaN(num) ? 0 : num;
+    return new Intl.NumberFormat(meta.locale || 'es-CL', {
+      style: 'currency',
+      currency: meta.code || 'CLP',
+      minimumFractionDigits: meta.decimals,
+      maximumFractionDigits: meta.decimals,
+    }).format(safe);
+  }
+
+  function updateBankCard() {
+    const meta = currentMeta();
+    if (bankAmount && budgetInput) {
+      bankAmount.textContent = formatMoney(budgetInput.value, meta);
+    }
+    if (bankSchedule) {
+      if (!autoIncomeToggle || !autoIncomeToggle.checked) {
+        bankSchedule.textContent = 'Abono automático desactivado';
+      } else {
+        const d1 = paydayInput && paydayInput.value ? paydayInput.value : '—';
+        if (freqSelect && freqSelect.value === 'biweekly') {
+          const d2 = paydaySecondInput && paydaySecondInput.value ? paydaySecondInput.value : '—';
+          bankSchedule.textContent = 'Quincenal · días ' + d1 + ' y ' + d2;
+        } else {
+          bankSchedule.textContent = 'Mensual · día ' + d1;
+        }
+      }
+    }
+  }
+
   function updateCurrencyUI() {
-    const meta = CURRENCY_META[select.value] || CURRENCY_META.CLP;
+    const meta = currentMeta();
     if (badge) badge.textContent = meta.code + ' · ' + meta.symbol;
     prefixes.forEach(function (el) { el.textContent = meta.symbol; });
     if (budgetInput) budgetInput.setAttribute('step', meta.step);
@@ -221,24 +383,43 @@
         hint.textContent = 'Con 2 decimales (ej: ' + meta.symbol + '125.50).';
       }
     }
+    updateBankCard();
   }
 
   function updatePaydayVisibility() {
     if (!freqSelect || !secondPaydayWrap) return;
     secondPaydayWrap.classList.toggle('d-none', freqSelect.value !== 'biweekly');
+    updateBankCard();
   }
 
   function updateAutoIncomeBox() {
     if (!autoIncomeToggle || !autoIncomeBox) return;
-    autoIncomeBox.classList.toggle('is-enabled', autoIncomeToggle.checked);
+    const enabled = autoIncomeToggle.checked;
+    autoIncomeBox.classList.toggle('is-enabled', enabled);
+    if (autoIncomeFields) {
+      const hasErrors = autoIncomeFields.querySelector('.text-danger');
+      autoIncomeFields.classList.toggle('d-none', !enabled && !hasErrors);
+    }
+    updateBankCard();
+  }
+
+  if (focusBudgetBtn && budgetInput) {
+    focusBudgetBtn.addEventListener('click', function () {
+      budgetInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      budgetInput.focus();
+    });
   }
 
   if (select) select.addEventListener('change', updateCurrencyUI);
+  if (budgetInput) budgetInput.addEventListener('input', updateBankCard);
+  if (paydayInput) paydayInput.addEventListener('input', updateBankCard);
+  if (paydaySecondInput) paydaySecondInput.addEventListener('input', updateBankCard);
   if (freqSelect) freqSelect.addEventListener('change', updatePaydayVisibility);
   if (autoIncomeToggle) autoIncomeToggle.addEventListener('change', updateAutoIncomeBox);
 
   updatePaydayVisibility();
   updateAutoIncomeBox();
+  updateBankCard();
 })();
 </script>
 {% endblock script %}

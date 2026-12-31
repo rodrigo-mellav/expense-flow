@@ -19,12 +19,13 @@
   <section class="ef-grid ef-grid-3" aria-label="Resumen de gastos">
     <article class="ef-card ef-kpi">
       <div class="ef-kpi-top">
-        <p class="ef-kpi-label">Gastos totales</p>
+        <p class="ef-kpi-label">Promedio mensual</p>
         <span class="ef-kpi-icon" aria-hidden="true"><i class="mdi mdi-wallet-outline"></i></span>
       </div>
       <div class="ef-kpi-body">
-        <p class="ef-kpi-label ef-kpi-label-mobile">Gastos totales</p>
-        <div class="ef-kpi-value">{{ total_expenses|money:user_currency }}</div>
+        <p class="ef-kpi-label ef-kpi-label-mobile">Promedio mensual</p>
+        <div class="ef-kpi-value tabular-nums">{{ average_monthly_expenses|money:"CLP" }}</div>
+        <p class="ef-kpi-meta">Meses con gasto: {{ months_with_expenses }}</p>
       </div>
     </article>
 

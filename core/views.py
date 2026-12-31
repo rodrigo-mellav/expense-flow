@@ -22,7 +22,11 @@ from .forms import (
     ProfileForm,
 )
 from .models import Expense, Budget, SavingGoal, RecurrenceAction, UserProfile, IncomeCreditLog
-from .services.automation import apply_manual_contribution, sync_financial_automations
+from .services.automation import (
+    apply_manual_contribution,
+    next_scheduled_income_date,
+    sync_financial_automations,
+)
 from .services.categorizer import suggest_category as categorize_expense
 from .services import advance_recurring_expenses, ensure_recurring_defaults, build_report_filename, filter_expenses_for_report
 from .services.calendar import build_month_calendar
@@ -75,7 +79,10 @@ def index(request):
     previous_month_cutoff_day = previous_month_cutoff_date(today).day
 
     total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
-    total_this_month = expenses.filter(date__gte=month_start).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    total_this_month = expenses.filter(
+        date__year=today.year,
+        date__month=today.month,
+    ).aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
     # Future-dated entries must not inflate the projection's daily spending rate.
     spent_through_today = expenses.filter(
         date__gte=month_start,
@@ -102,6 +109,12 @@ def index(request):
     if monthly_budget:
         remaining_budget = monthly_budget - total_this_month
         budget_percentage = min(int((total_this_month / monthly_budget * 100)), 100) if monthly_budget > 0 else 0
+    profile = UserProfile.objects.filter(user_id=request.user.pk).only("budget_alert_threshold").first()
+    budget_alert_threshold = (
+        profile.budget_alert_threshold
+        if profile
+        else UserProfile.DEFAULT_BUDGET_ALERT_THRESHOLD
+    )
 
     # Get saving goals for user (pinned first, then priority Alta > Media > Baja)
     saving_goals = _ordered_saving_goals(request.user)
@@ -124,6 +137,12 @@ def index(request):
         "monthly_budget": monthly_budget,
         "remaining_budget": remaining_budget,
         "budget_percentage": budget_percentage,
+        "budget_alert_threshold": budget_alert_threshold,
+        "budget_alert_triggered": bool(
+            monthly_budget
+            and budget_alert_threshold
+            and budget_percentage >= budget_alert_threshold
+        ),
         "budget": budget,
         "month_projection": month_projection,
         "month_comparison": month_comparison,
@@ -148,6 +167,13 @@ def charts(request):
         if budget and budget.monthly_budget > 0
         else None
     )
+    total_expenses = expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00")
+    months_with_expenses = expenses.dates("date", "month").count()
+    average_monthly_expenses = (
+        total_expenses / Decimal(months_with_expenses)
+        if months_with_expenses
+        else Decimal("0.00")
+    )
     daily_totals = {
         row["date"]: row["total"]
         for row in expenses.filter(
@@ -157,7 +183,8 @@ def charts(request):
     }
 
     data = {
-        "total_expenses": expenses.aggregate(total=Sum("amount"))["total"] or Decimal("0.00"),
+        "average_monthly_expenses": average_monthly_expenses,
+        "months_with_expenses": months_with_expenses,
         "total_this_month": expenses.filter(date__gte=month_start).aggregate(total=Sum("amount"))["total"] or Decimal("0.00"),
         "expense_count": expenses.count(),
         "monthly_budget": monthly_budget,
@@ -545,6 +572,7 @@ def profile_edit(request):
         "email": request.user.email,
         "age": profile.age,
         "currency": profile.currency,
+        "budget_alert_threshold": profile.budget_alert_threshold,
         "monthly_budget": budget.monthly_budget,
         "monthly_income": profile.monthly_income,
         "income_frequency": profile.income_frequency,
@@ -553,54 +581,129 @@ def profile_edit(request):
         "auto_income": profile.auto_income,
     }
 
+    section = request.POST.get("profile_section") if request.method == "POST" else None
+    form = ProfileForm(initial=initial, currency_meta=currency_meta, section="budget")
+    personal_form = ProfileForm(initial=initial, currency_meta=currency_meta, section="personal")
+
     if request.method == "POST":
-        form = ProfileForm(request.POST, currency_meta=currency_meta)
-        if form.is_valid():
-            cleaned = form.cleaned_data
-            request.user.first_name = cleaned["first_name"]
-            request.user.last_name = cleaned["last_name"]
-            request.user.email = cleaned["email"]
-            request.user.save(update_fields=["first_name", "last_name", "email"])
+        if section == "personal":
+            personal_form = ProfileForm(
+                request.POST,
+                initial=initial,
+                currency_meta=currency_meta,
+                section="personal",
+            )
+            if personal_form.is_valid():
+                cleaned = personal_form.cleaned_data
+                request.user.first_name = cleaned["first_name"]
+                request.user.last_name = cleaned["last_name"]
+                request.user.email = cleaned["email"]
+                request.user.save(update_fields=["first_name", "last_name", "email"])
 
-            profile.currency = cleaned["currency"]
-            profile.age = cleaned["age"]
-            profile.monthly_income = cleaned["monthly_income"]
-            profile.income_frequency = cleaned["income_frequency"]
-            profile.payday = cleaned["payday"]
-            profile.payday_second = cleaned["payday_second"] if cleaned["income_frequency"] == UserProfile.INCOME_FREQUENCY_BIWEEKLY else None
-            profile.auto_income = bool(cleaned["auto_income"])
-            profile.save(update_fields=[
-                "currency",
-                "age",
-                "monthly_income",
-                "income_frequency",
-                "payday",
-                "payday_second",
-                "auto_income",
-                "updated_at",
-            ])
+                messages.success(request, "Datos personales actualizados correctamente.")
+                return redirect("profile_edit")
+        elif section == "budget":
+            form = ProfileForm(
+                request.POST,
+                initial=initial,
+                currency_meta=currency_meta,
+                section="budget",
+            )
+            if form.is_valid():
+                cleaned = form.cleaned_data
+                profile.currency = cleaned["currency"]
+                profile.budget_alert_threshold = int(cleaned["budget_alert_threshold"])
+                profile.monthly_income = cleaned["monthly_income"]
+                profile.income_frequency = cleaned["income_frequency"]
+                profile.payday = cleaned["payday"]
+                profile.payday_second = (
+                    cleaned["payday_second"]
+                    if cleaned["income_frequency"] == UserProfile.INCOME_FREQUENCY_BIWEEKLY
+                    else None
+                )
+                profile.auto_income = bool(cleaned["auto_income"])
+                profile.save(update_fields=[
+                    "currency",
+                    "budget_alert_threshold",
+                    "monthly_income",
+                    "income_frequency",
+                    "payday",
+                    "payday_second",
+                    "auto_income",
+                    "updated_at",
+                ])
 
-            if cleaned["monthly_budget"] is not None:
-                budget.monthly_budget = cleaned["monthly_budget"]
-                budget.save(update_fields=["monthly_budget", "updated_at"])
+                if cleaned["monthly_budget"] is not None:
+                    budget.monthly_budget = cleaned["monthly_budget"]
+                    budget.save(update_fields=["monthly_budget", "updated_at"])
 
-            # Run sync immediately in case today matches the newly configured payday
-            sync_financial_automations(request.user)
-            messages.success(request, "Perfil, moneda y preferencias de sueldo actualizados correctamente.")
-            return redirect("profile_edit")
-    else:
-        form = ProfileForm(initial=initial, currency_meta=currency_meta)
+                sync_financial_automations(request.user)
+                messages.success(request, "Moneda, presupuesto y abonos actualizados correctamente.")
+                return redirect("profile_edit")
+        else:
+            # Keep accepting the original combined profile form for existing clients.
+            form = ProfileForm(request.POST, initial=initial, currency_meta=currency_meta)
+            personal_form = form
+            if form.is_valid():
+                cleaned = form.cleaned_data
+                request.user.first_name = cleaned["first_name"]
+                request.user.last_name = cleaned["last_name"]
+                request.user.email = cleaned["email"]
+                request.user.save(update_fields=["first_name", "last_name", "email"])
+
+                profile.currency = cleaned["currency"]
+                profile.budget_alert_threshold = int(cleaned["budget_alert_threshold"])
+                profile.monthly_income = cleaned["monthly_income"]
+                profile.income_frequency = cleaned["income_frequency"]
+                profile.payday = cleaned["payday"]
+                profile.payday_second = (
+                    cleaned["payday_second"]
+                    if cleaned["income_frequency"] == UserProfile.INCOME_FREQUENCY_BIWEEKLY
+                    else None
+                )
+                profile.auto_income = bool(cleaned["auto_income"])
+                update_fields = [
+                    "currency",
+                    "budget_alert_threshold",
+                    "monthly_income",
+                    "income_frequency",
+                    "payday",
+                    "payday_second",
+                    "auto_income",
+                    "updated_at",
+                ]
+                if "age" in request.POST:
+                    profile.age = cleaned["age"]
+                    update_fields.append("age")
+                profile.save(update_fields=update_fields)
+
+                if cleaned["monthly_budget"] is not None:
+                    budget.monthly_budget = cleaned["monthly_budget"]
+                    budget.save(update_fields=["monthly_budget", "updated_at"])
+
+                sync_financial_automations(request.user)
+                messages.success(request, "Perfil, moneda y preferencias de sueldo actualizados correctamente.")
+                return redirect("profile_edit")
 
     recent_income_credits = IncomeCreditLog.objects.filter(user=request.user)[:3]
+    last_income_credit = IncomeCreditLog.objects.filter(user=request.user).first()
 
     return render(
         request,
         "core/profile_form.html",
         {
             "form": form,
+            "personal_form": personal_form,
             "profile": profile,
             "budget": budget,
             "recent_income_credits": recent_income_credits,
+            "last_income_credit": last_income_credit,
+            "next_income_credit_date": next_scheduled_income_date(profile),
+            "budget_alert_amount": (
+                budget.monthly_budget * Decimal(profile.budget_alert_threshold) / Decimal("100")
+                if profile.budget_alert_threshold
+                else None
+            ),
             "currency_meta_map": UserProfile.CURRENCY_META,
         },
     )

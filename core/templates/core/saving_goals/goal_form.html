@@ -4,16 +4,16 @@
 
 {% block contenido %}
 <div class="ef-narrow ef-stack">
-  <header class="ef-page-header ef-page-hero mb-0">
+  <header class="ef-page-header ef-page-hero ef-page-hero--with-back mb-0">
     <div class="ef-page-header-text">
-      <a href="{% url 'saving_goals_list' %}" class="ef-link-muted mb-1">
-        <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
-        <span>Volver a metas</span>
-      </a>
       <span class="ef-eyebrow">Ahorro</span>
       <h1 class="ef-page-title">{{ page_title }}</h1>
       <p class="ef-page-subtitle">Define el monto, plazo y aportes de tu objetivo.</p>
     </div>
+    <a href="{% url 'saving_goals_list' %}" class="ef-page-return">
+      <i class="mdi mdi-arrow-left" aria-hidden="true"></i>
+      <span>Volver a metas</span>
+    </a>
   </header>
 
   <article class="ef-card ef-card-pad">

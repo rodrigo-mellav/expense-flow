@@ -170,6 +170,55 @@ class MonthProjectionViewTests(TestCase):
 		)
 		self.assertEqual(dashboard_context["total_this_month"], Decimal("1000"))
 
+	def test_dashboard_shows_decimal_budget_available_for_current_month(self):
+		user = User.objects.create_user(username="available-budget", password="test12345")
+		Budget.objects.create(user=user, monthly_budget=Decimal("550000.00"))
+		for expense_date, amount in (
+			(date(2026, 3, 31), "10000.00"),
+			(date(2026, 4, 5), "26500.00"),
+			(date(2026, 5, 1), "9000.00"),
+		):
+			Expense.objects.create(
+				user=user,
+				title="Gasto",
+				amount=Decimal(amount),
+				category=Expense.CATEGORY_OTHER,
+				date=expense_date,
+			)
+
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = user
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 4, 10)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = index(request)
+
+		self.assertEqual(response.status_code, 200)
+		dashboard_context = render_view.call_args.args[2]
+		self.assertEqual(dashboard_context["total_this_month"], Decimal("26500.00"))
+		self.assertEqual(dashboard_context["remaining_budget"], Decimal("523500.00"))
+		self.assertEqual(dashboard_context["expense_count"], 3)
+
+	def test_dashboard_shows_no_budget_state_when_budget_is_not_configured(self):
+		user = User.objects.create_user(username="no-budget", password="test12345")
+		request = RequestFactory().get(reverse("dashboard"))
+		request.user = user
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.sync_financial_automations"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 4, 10)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = index(request)
+
+		self.assertEqual(response.status_code, 200)
+		dashboard_context = render_view.call_args.args[2]
+		self.assertIsNone(dashboard_context["monthly_budget"])
+		self.assertIsNone(dashboard_context["remaining_budget"])
+
 
 class MonthComparisonTests(TestCase):
 	def setUp(self):
@@ -250,6 +299,45 @@ class MonthlyAccumulationChartTests(TestCase):
 			category=Expense.CATEGORY_OTHER,
 			date=expense_date,
 		)
+
+	def test_average_monthly_spending_uses_decimal_month_totals(self):
+		self.create_expense(date(2026, 1, 4), "100.00")
+		self.create_expense(date(2026, 1, 18), "50.00")
+		self.create_expense(date(2026, 3, 8), "150.00")
+		self.create_expense(date(2026, 6, 3), "300.00")
+		request = RequestFactory().get(reverse("charts"))
+		request.user = self.user
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 6, 3)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = charts(request)
+
+		self.assertEqual(response.status_code, 200)
+		context = render_view.call_args.args[2]
+		self.assertEqual(context["average_monthly_expenses"], Decimal("200"))
+		self.assertEqual(context["months_with_expenses"], 3)
+		self.assertEqual(context["total_this_month"], Decimal("300.00"))
+		self.assertEqual(context["expense_count"], 4)
+
+	def test_average_monthly_spending_without_expenses_is_zero(self):
+		request = RequestFactory().get(reverse("charts"))
+		request.user = self.user
+
+		with (
+			patch("core.views._sync_recurring_expenses"),
+			patch("core.views.timezone.localdate", return_value=date(2026, 6, 3)),
+			patch("core.views.render", return_value=HttpResponse()) as render_view,
+		):
+			response = charts(request)
+
+		self.assertEqual(response.status_code, 200)
+		context = render_view.call_args.args[2]
+		self.assertEqual(context["average_monthly_expenses"], Decimal("0.00"))
+		self.assertEqual(context["months_with_expenses"], 0)
+		self.assertEqual(context["expense_count"], 0)
 
 	def test_monthly_accumulation_uses_local_cutoff_and_budget_pace(self):
 		Budget.objects.create(user=self.user, monthly_budget=Decimal("3000.00"))
@@ -1068,6 +1156,97 @@ class ProfileAndCurrencyTests(TestCase):
 		self.assertEqual(profile.payday, 28)
 		self.assertEqual(budget.monthly_budget, Decimal("1200.50"))
 
+	def test_profile_personal_form_hides_age_timezone_and_saves_personal_fields_separately(self):
+		from .forms import ProfileForm
+
+		profile = UserProfile.objects.create(
+			user=self.user,
+			age=34,
+			currency=UserProfile.CURRENCY_EUR,
+			time_zone="UTC",
+			budget_alert_threshold=90,
+		)
+		budget = Budget.objects.create(user=self.user, monthly_budget=Decimal("1500.25"))
+
+		personal_form = ProfileForm(section="personal")
+		template_source = (
+			Path(__file__).parent / "templates" / "core" / "profile_form.html"
+		).read_text(encoding="utf-8")
+		self.assertNotIn("age", personal_form.fields)
+		self.assertNotIn("time_zone", personal_form.fields)
+		self.assertNotIn("Seguridad de cuenta", template_source)
+		self.assertNotIn("Cambiar contraseña", template_source)
+		self.assertNotIn("Cerrar sesión", template_source)
+		self.assertNotIn("Zona horaria", template_source)
+		self.assertNotIn("time_zone", template_source)
+
+		response = self.client.post(
+			reverse("profile_edit"),
+			{
+				"profile_section": "personal",
+				"first_name": "Elena",
+				"last_name": "Rojas",
+				"email": "elena@example.com",
+			},
+		)
+		self.assertEqual(response.status_code, 302)
+		self.user.refresh_from_db()
+		profile.refresh_from_db()
+		budget.refresh_from_db()
+		self.assertEqual(self.user.first_name, "Elena")
+		self.assertEqual(profile.time_zone, "UTC")
+		self.assertEqual(profile.age, 34)
+		self.assertEqual(profile.currency, UserProfile.CURRENCY_EUR)
+		self.assertEqual(profile.budget_alert_threshold, 90)
+		self.assertEqual(budget.monthly_budget, Decimal("1500.25"))
+
+	def test_profile_budget_form_saves_decimal_budget_and_alert_threshold(self):
+		from django.forms import RadioSelect
+		from .forms import ProfileForm
+
+		profile = UserProfile.objects.create(user=self.user)
+		budget = Budget.objects.create(user=self.user, monthly_budget=Decimal("700.00"))
+		alert_field = ProfileForm(section="budget").fields["budget_alert_threshold"]
+		self.assertIsInstance(alert_field.widget, RadioSelect)
+
+		response = self.client.post(
+			reverse("profile_edit"),
+			{
+				"profile_section": "budget",
+				"currency": UserProfile.CURRENCY_USD,
+				"budget_alert_threshold": "90",
+				"monthly_budget": "1234.56",
+				"monthly_income": "",
+				"income_frequency": UserProfile.INCOME_FREQUENCY_MONTHLY,
+				"payday": "",
+				"payday_second": "",
+			},
+		)
+		self.assertEqual(response.status_code, 302)
+		profile.refresh_from_db()
+		budget.refresh_from_db()
+		self.assertEqual(profile.currency, UserProfile.CURRENCY_USD)
+		self.assertEqual(profile.budget_alert_threshold, 90)
+		self.assertEqual(budget.monthly_budget, Decimal("1234.56"))
+		self.assertEqual(self.user.first_name, "")
+
+	def test_profile_budget_form_can_disable_the_alert_threshold(self):
+		profile = UserProfile.objects.create(user=self.user)
+
+		response = self.client.post(
+			reverse("profile_edit"),
+			{
+				"profile_section": "budget",
+				"currency": UserProfile.CURRENCY_CLP,
+				"budget_alert_threshold": "0",
+				"monthly_budget": "100000",
+				"income_frequency": UserProfile.INCOME_FREQUENCY_MONTHLY,
+			},
+		)
+		self.assertEqual(response.status_code, 302)
+		profile.refresh_from_db()
+		self.assertEqual(profile.budget_alert_threshold, 0)
+
 	def test_budget_form_hides_decimals_for_clp_and_shows_for_eur(self):
 		from .forms import BudgetForm
 
@@ -1078,6 +1257,48 @@ class ProfileAndCurrencyTests(TestCase):
 
 		eur_form = BudgetForm(instance=budget, currency_meta=UserProfile.get_currency_meta(UserProfile.CURRENCY_EUR))
 		self.assertIn('value="550000.00"', str(eur_form["monthly_budget"]))
+
+
+class ProfileTimezoneAndScheduleTests(TestCase):
+	def test_authenticated_request_uses_saved_profile_timezone(self):
+		from .middleware import UserTimezoneMiddleware
+
+		user = User.objects.create_user(username="timezone-user", password="test12345")
+		UserProfile.objects.create(user=user, time_zone="America/Santiago")
+		request = RequestFactory().get("/")
+		request.user = user
+
+		response = UserTimezoneMiddleware(
+			lambda request: HttpResponse(timezone.get_current_timezone_name())
+		)(request)
+
+		self.assertEqual(response.content.decode(), "America/Santiago")
+
+	def test_next_scheduled_income_date_handles_monthly_and_biweekly_paydays(self):
+		from .services.automation import next_scheduled_income_date
+
+		monthly_profile = UserProfile(
+			auto_income=True,
+			monthly_income=Decimal("1000.00"),
+			income_frequency=UserProfile.INCOME_FREQUENCY_MONTHLY,
+			payday=10,
+		)
+		biweekly_profile = UserProfile(
+			auto_income=True,
+			monthly_income=Decimal("1000.00"),
+			income_frequency=UserProfile.INCOME_FREQUENCY_BIWEEKLY,
+			payday=10,
+			payday_second=20,
+		)
+
+		self.assertEqual(
+			next_scheduled_income_date(monthly_profile, as_of=date(2026, 4, 15)),
+			date(2026, 5, 10),
+		)
+		self.assertEqual(
+			next_scheduled_income_date(biweekly_profile, as_of=date(2026, 4, 15)),
+			date(2026, 4, 20),
+		)
 
 
 class FinancialAutomationTests(TestCase):

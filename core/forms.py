@@ -153,6 +153,12 @@ class ProfileForm(forms.Form):
         label="Moneda preferida",
         widget=forms.Select(attrs={"class": "form-control"}),
     )
+    budget_alert_threshold = forms.ChoiceField(
+        required=False,
+        choices=UserProfile.BUDGET_ALERT_THRESHOLD_CHOICES,
+        label="Avisarme al usar",
+        widget=forms.RadioSelect(attrs={"class": "ef-budget-alert-radio"}),
+    )
     monthly_budget = forms.DecimalField(
         required=False,
         min_value=0,
@@ -195,17 +201,39 @@ class ProfileForm(forms.Form):
         widget=forms.CheckboxInput(attrs={"class": "form-check-input"}),
     )
 
-    def __init__(self, *args, currency_meta=None, **kwargs):
+    def __init__(self, *args, currency_meta=None, section="all", **kwargs):
+        if "initial" in kwargs:
+            kwargs["initial"] = dict(kwargs["initial"])
         super().__init__(*args, **kwargs)
+        self.section = section
+        section_fields = {
+            "personal": {"first_name", "last_name", "email"},
+            "budget": {
+                "currency",
+                "budget_alert_threshold",
+                "monthly_budget",
+                "monthly_income",
+                "income_frequency",
+                "payday",
+                "payday_second",
+                "auto_income",
+            },
+        }
+        if section in section_fields:
+            for field_name in set(self.fields) - section_fields[section]:
+                del self.fields[field_name]
+
         meta = currency_meta or UserProfile.get_currency_meta(UserProfile.CURRENCY_CLP)
         step = meta.get("step", "1")
         decimals = meta.get("decimals", 0)
-        self.fields["monthly_budget"].widget.attrs["step"] = step
-        self.fields["monthly_income"].widget.attrs["step"] = step
+        if "monthly_budget" in self.fields:
+            self.fields["monthly_budget"].widget.attrs["step"] = step
+        if "monthly_income" in self.fields:
+            self.fields["monthly_income"].widget.attrs["step"] = step
         if not self.is_bound:
-            if self.initial.get("monthly_budget") is not None:
+            if "monthly_budget" in self.fields and self.initial.get("monthly_budget") is not None:
                 self.initial["monthly_budget"] = _format_decimal_for_input(self.initial["monthly_budget"], decimals)
-            if self.initial.get("monthly_income") is not None:
+            if "monthly_income" in self.fields and self.initial.get("monthly_income") is not None:
                 self.initial["monthly_income"] = _format_decimal_for_input(self.initial["monthly_income"], decimals)
 
     def clean_currency(self):
@@ -217,9 +245,16 @@ class ProfileForm(forms.Form):
 
     def clean(self):
         cleaned = super().clean()
+        if "budget_alert_threshold" in cleaned and not cleaned["budget_alert_threshold"]:
+            cleaned["budget_alert_threshold"] = str(
+                self.initial.get("budget_alert_threshold")
+                or UserProfile.DEFAULT_BUDGET_ALERT_THRESHOLD
+            )
+
         auto_income = cleaned.get("auto_income")
-        freq = cleaned.get("income_frequency") or UserProfile.INCOME_FREQUENCY_MONTHLY
-        cleaned["income_frequency"] = freq
+        if "income_frequency" in cleaned:
+            freq = cleaned.get("income_frequency") or UserProfile.INCOME_FREQUENCY_MONTHLY
+            cleaned["income_frequency"] = freq
 
         if auto_income:
             income = cleaned.get("monthly_income")

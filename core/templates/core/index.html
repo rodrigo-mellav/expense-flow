@@ -29,15 +29,20 @@
   <section class="ef-grid ef-grid-3" aria-label="Indicadores principales">
     <article class="ef-card ef-kpi">
       <div class="ef-kpi-top">
-        <p class="ef-kpi-label">Gastos totales</p>
+        <p class="ef-kpi-label">Disponible este mes</p>
         <span class="ef-kpi-icon" aria-hidden="true">
           <i class="mdi mdi-wallet-outline"></i>
         </span>
       </div>
       <div class="ef-kpi-body">
-        <p class="ef-kpi-label ef-kpi-label-mobile">Gastos totales</p>
-        <div class="ef-kpi-value">{{ total_expenses|money:user_currency }}</div>
-        <p class="ef-kpi-meta">Acumulado histórico</p>
+        <p class="ef-kpi-label ef-kpi-label-mobile">Disponible este mes</p>
+        {% if monthly_budget %}
+        <div class="ef-kpi-value tabular-nums">{{ remaining_budget|money:user_currency }}</div>
+        <p class="ef-kpi-meta">Margen sobre {{ monthly_budget|money:user_currency }}</p>
+        {% else %}
+        <div class="ef-kpi-value">Sin tope</div>
+        <p class="ef-kpi-meta"><a href="{% url 'budget_edit' %}" class="ef-link-muted">Configurar presupuesto</a></p>
+        {% endif %}
       </div>
     </article>
 
@@ -96,7 +101,7 @@
         </div>
 
         <div class="ef-progress" role="progressbar" aria-valuenow="{{ budget_percentage }}" aria-valuemin="0" aria-valuemax="100" aria-label="Uso del presupuesto mensual">
-          <div class="ef-progress-bar {% if remaining_budget < 0 %}is-danger{% elif budget_percentage >= 85 %}is-warning{% endif %}" style="width: {{ budget_percentage }}%;"></div>
+          <div class="ef-progress-bar {% if remaining_budget < 0 %}is-danger{% elif budget_alert_threshold and budget_percentage >= budget_alert_threshold %}is-warning{% endif %}" style="width: {{ budget_percentage }}%;"></div>
         </div>
 
         <div class="ef-budget-footer">
@@ -111,10 +116,17 @@
             Excedido por: {{ remaining_budget|money:user_currency }}
           </span>
           {% endif %}
-          <span class="ef-pill {% if remaining_budget < 0 %}ef-pill-danger{% elif budget_percentage >= 85 %}ef-pill-warning{% else %}ef-pill-accent{% endif %} tabular-nums">
+          <span class="ef-pill {% if remaining_budget < 0 %}ef-pill-danger{% elif budget_alert_threshold and budget_percentage >= budget_alert_threshold %}ef-pill-warning{% else %}ef-pill-accent{% endif %} tabular-nums">
             {{ budget_percentage }}% usado
           </span>
         </div>
+
+        {% if budget_alert_triggered %}
+        <p class="ef-budget-threshold-alert" role="status">
+          <i class="mdi mdi-bell-alert-outline" aria-hidden="true"></i>
+          <span>Alerta: alcanzaste el {{ budget_alert_threshold }}% de tu presupuesto mensual.</span>
+        </p>
+        {% endif %}
       {% else %}
         <div class="ef-empty">
           <div class="ef-empty-icon" aria-hidden="true"><i class="mdi mdi-target"></i></div>

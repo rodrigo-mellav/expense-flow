@@ -330,88 +330,25 @@ a:hover {
   border-top: 1px solid var(--rail-border);
 }
 
-/* Rail Profile Dropdown (positioned cleanly to the right on desktop) */
-.ef-rail-profile {
-  position: relative;
+.ef-rail-logout-form {
   display: flex;
   justify-content: center;
   width: 100%;
+  margin: 0;
 }
 
-.ef-rail-profile-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.65rem;
-  width: 44px;
-  height: 44px;
+.ef-rail-logout {
   padding: 0;
-  border-radius: var(--radius-full);
-  border: 1px solid var(--rail-border);
-  background: rgba(255, 255, 255, 0.05);
-  color: var(--anchor-ink);
+  border: 0;
+  background: transparent;
+  font-family: inherit;
   cursor: pointer;
-  transition: border-color 0.16s ease, background-color 0.16s ease;
 }
 
-.ef-rail-profile-btn:hover,
-.ef-rail-profile-btn[aria-expanded="true"] {
-  border-color: var(--accent);
-  background: var(--rail-item-hover);
-}
-
-.ef-rail-profile-btn .profile-avatar {
-  width: 34px;
-  height: 34px;
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  border: 1px solid rgba(132, 204, 22, 0.35);
-  flex-shrink: 0;
-}
-
-.ef-rail-profile-meta {
-  display: none;
-  flex-direction: column;
-  align-items: flex-start;
-  min-width: 0;
-  flex: 1 1 auto;
-  text-align: left;
-  line-height: 1.2;
-}
-
-.ef-rail-profile-meta strong {
-  font-size: 0.86rem;
-  font-weight: 650;
-  color: var(--anchor-ink);
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.ef-rail-profile-meta small {
-  font-size: 0.7rem;
-  color: var(--rail-ink);
-}
-
-.ef-rail-profile-caret {
-  display: none;
-  font-size: 1rem;
-  color: var(--rail-ink);
-}
-
-.ef-rail-profile .ef-dropdown-menu {
-  top: auto;
-  bottom: 0;
-  right: auto;
-  left: calc(100% + 14px);
-  min-width: 210px;
-  z-index: 420;
-  transform: translateX(-6px) scale(0.98);
-}
-
-.ef-rail-profile .ef-dropdown-menu.show {
-  transform: translateX(0) scale(1);
+.ef-rail-link:focus-visible,
+.ef-rail-theme-btn:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
 }
 
 .ef-rail-theme-btn {
@@ -588,20 +525,13 @@ a:hover {
   font-size: 0.85rem;
   font-weight: 600;
   cursor: pointer;
+  text-decoration: none;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .navbar-profile-btn:hover {
   background: var(--bg-subtle-hover);
   border-color: var(--border-strong);
-}
-
-.profile-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: var(--radius-full);
-  object-fit: cover;
-  border: 1px solid var(--border-strong);
 }
 
 .profile-username {
@@ -970,6 +900,45 @@ html:not(.light-mode) .ef-progress-bar {
   margin-top: 0.28rem;
 }
 
+.ef-page-hero--with-back {
+  align-items: flex-start;
+}
+
+.ef-page-hero--with-back .ef-page-header-text {
+  flex: 1 1 16rem;
+}
+
+.ef-page-return {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  flex: 0 0 auto;
+  padding: 0.48rem 0.72rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--anchor-ink-muted);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+
+.ef-page-return:hover {
+  background: rgba(255, 255, 255, 0.13);
+  border-color: rgba(169, 227, 77, 0.42);
+  color: #a9e34d;
+  text-decoration: none;
+}
+
+.ef-page-return:focus-visible {
+  outline: 2px solid #a9e34d;
+  outline-offset: 3px;
+}
+
 .ef-hero-anchor-actions {
   display: flex;
   align-items: center;
@@ -980,14 +949,6 @@ html:not(.light-mode) .ef-progress-bar {
 .ef-page-hero .ef-page-actions {
   flex: 0 0 auto;
   justify-content: flex-end;
-}
-
-.ef-page-hero .ef-link-muted {
-  color: var(--anchor-ink-muted);
-}
-
-.ef-page-hero .ef-link-muted:hover {
-  color: #a9e34d;
 }
 
 .ef-page-hero .ef-cal-month-nav {
@@ -3524,6 +3485,333 @@ body.ef-modal-open {
   margin: 0 auto;
 }
 
+/* ==========================================================================
+   Profile Page — 2-Section Bento + Bank-Style Budget Card
+   ========================================================================== */
+
+.ef-profile-shell {
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.ef-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+.ef-profile-field-full {
+  grid-column: 1 / -1;
+}
+
+.ef-bank-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.35rem;
+  padding: 1.35rem 1.45rem;
+  border-radius: var(--radius-xl);
+  background: var(--bg-anchor);
+  border: 1px solid var(--bg-anchor-border);
+  color: var(--anchor-ink);
+}
+
+.ef-bank-card-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ef-bank-card-label {
+  display: block;
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--anchor-ink-muted);
+  margin-bottom: 0.25rem;
+}
+
+.ef-bank-card-amount {
+  font-size: clamp(1.7rem, 3vw, 2.2rem);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+  color: var(--anchor-ink);
+}
+
+.ef-bank-currency-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.72rem;
+  border-radius: var(--radius-full);
+  background: rgba(163, 230, 53, 0.16);
+  border: 1px solid rgba(163, 230, 53, 0.32);
+  color: #BEF264;
+  font-size: 0.75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.ef-bank-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  padding-top: 0.95rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.10);
+}
+
+.ef-bank-card-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--anchor-ink-muted);
+}
+
+.ef-bank-chip-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-full);
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--accent);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.98rem;
+  flex-shrink: 0;
+}
+
+.ef-bank-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.ef-credit-history {
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ef-credit-history-label {
+  font-size: 0.7rem;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
+}
+
+.ef-credit-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.ef-credit-row strong {
+  color: var(--success);
+  white-space: nowrap;
+}
+
+.ef-profile-save-bar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 991.98px) {
+  .ef-profile-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 600px) {
+  .ef-profile-fields {
+    grid-template-columns: 1fr;
+  }
+
+  .ef-bank-card-actions {
+    width: 100%;
+  }
+
+  .ef-bank-card-actions .ef-btn {
+    flex: 1 1 auto;
+  }
+
+  .ef-profile-save-bar {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+
+  .ef-profile-save-bar .ef-btn {
+    width: 100%;
+  }
+}
+
+.ef-profile-card-form {
+  display: flex;
+  flex-direction: column;
+}
+
+.ef-profile-cycle {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+}
+
+.ef-profile-cycle-item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.24rem;
+  min-width: 0;
+}
+
+.ef-profile-cycle-item > span {
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+
+.ef-profile-cycle-item strong {
+  color: var(--text-primary);
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.ef-profile-cycle-item small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 0.7rem;
+  font-weight: 500;
+}
+
+.ef-budget-alert-field {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ef-budget-alert-field legend {
+  margin-bottom: 0.55rem;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.ef-budget-alert-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ef-budget-alert-option {
+  position: relative;
+  display: inline-flex;
+  margin: 0;
+  cursor: pointer;
+}
+
+.ef-budget-alert-option input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.ef-budget-alert-option span {
+  display: inline-flex;
+  min-height: 2.5rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  background: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 0.84rem;
+  font-weight: 650;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ef-budget-alert-option input:checked + span {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+
+.ef-budget-alert-option input:focus-visible + span {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.ef-budget-threshold-value {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.65rem;
+  margin: 0.65rem 0 0;
+  color: var(--text-muted);
+  font-size: 0.78rem;
+}
+
+.ef-budget-threshold-value strong {
+  color: var(--text-primary);
+  font-size: 1rem;
+}
+
+.ef-budget-threshold-value small {
+  flex-basis: 100%;
+  font-size: 0.74rem;
+}
+
+.ef-budget-threshold-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  margin: 0.8rem 0 0;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--accent-soft);
+  border-radius: var(--radius-md);
+  background: var(--accent-tint);
+  color: var(--text-secondary);
+  font-size: 0.82rem;
+}
+
+.ef-budget-threshold-alert i {
+  flex: 0 0 auto;
+  color: var(--accent-soft);
+  font-size: 1rem;
+}
+
+@media (max-width: 600px) {
+  .ef-profile-cycle {
+    grid-template-columns: 1fr;
+  }
+}
+
 .ef-detail-amount {
   font-size: 2.2rem;
   font-weight: 700;
@@ -3624,35 +3912,6 @@ body.ef-modal-open {
     align-items: stretch;
   }
 
-  .ef-rail-profile-btn {
-    width: 100%;
-    height: 52px;
-    padding: 0 0.75rem;
-    justify-content: flex-start;
-    border-radius: var(--radius-md);
-  }
-
-  .ef-rail-profile-meta {
-    display: flex;
-  }
-
-  .ef-rail-profile-caret {
-    display: inline-flex;
-  }
-
-  .ef-rail-profile .ef-dropdown-menu {
-    left: 0;
-    right: 0;
-    bottom: calc(100% + 8px);
-    min-width: 0;
-    width: 100%;
-    transform: translateY(6px) scale(0.98);
-  }
-
-  .ef-rail-profile .ef-dropdown-menu.show {
-    transform: translateY(0) scale(1);
-  }
-
   .ef-rail-theme-btn {
     width: 100%;
     height: 44px;
@@ -3729,6 +3988,15 @@ body.ef-modal-open {
   .ef-page-hero {
     padding: 1.15rem 1.2rem;
     border-radius: var(--radius-lg);
+  }
+
+  .ef-page-hero--with-back .ef-page-header-text {
+    flex-basis: 100%;
+  }
+
+  .ef-page-hero--with-back .ef-page-return {
+    margin-left: auto;
+    order: -1;
   }
 
   .ef-hero-anchor-actions,
